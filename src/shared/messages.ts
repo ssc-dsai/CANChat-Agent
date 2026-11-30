@@ -630,6 +630,7 @@ export type ContentRequest =
   | { kind: 'ba_scroll_step' }
   | { kind: 'ba_element_map' }
   | { kind: 'ba_get_pointer_target' }
+  | { kind: 'ba_describe'; refIdOrSelector: string }
   | { kind: 'ba_click'; refIdOrSelector: string }
   | { kind: 'ba_fill'; refIdOrSelector: string; value: string }
   | { kind: 'ba_submit'; refIdOrSelector: string }

@@ -50,11 +50,14 @@ test.describe('user-manual screenshots', () => {
     await expect(row.locator('.conv-preview')).toContainText('A concise summary of the test conversation.');
   });
 
-  test('upload a file into a knowledge base from the workspace Knowledge page', async ({ context, extensionId, sidebar }) => {
+  test('upload a file into a knowledge base from the Notebooks page', async ({ context, extensionId, sidebar }) => {
     void sidebar; // fixture configures the model so ingestion can embed
     const page = await context.newPage();
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(`chrome-extension://${extensionId}/workspace.html#knowledge`);
+    // Knowledge bases live on their own page now (notebooks.html); the uploader
+    // is under its Indexing tab.
+    await page.goto(`chrome-extension://${extensionId}/notebooks.html`);
+    await page.locator('.ws-nav-btn').nth(1).click();
 
     // Reveal the uploader, name a new repo, and choose a small text file.
     await page.locator('.repo-upload-toggle').click();
@@ -68,10 +71,11 @@ test.describe('user-manual screenshots', () => {
     await expect(page.locator('.repo-file', { hasText: 'note.txt' })).toBeVisible();
     await page.getByRole('button', { name: 'Add files', exact: true }).click();
 
-    // On success the uploader closes and a banner confirms it; the repo appears.
+    // On success the uploader closes and a banner confirms it; the notebook appears.
     await expect(page.locator('.upload-banner')).toContainText('Added 1 file');
     await expect(page.locator('.repo-upload')).toHaveCount(0); // box cleared
-    await expect(page.locator('.repo-block', { hasText: 'uploads' })).toBeVisible();
+    await page.locator('.ws-nav-btn').nth(0).click();
+    await expect(page.locator('.ws-notebook-card', { hasText: 'uploads' })).toBeVisible();
     await page.close();
   });
 

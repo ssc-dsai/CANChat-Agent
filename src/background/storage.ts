@@ -751,3 +751,26 @@ export async function seedSkillsIfEmpty(): Promise<void> {
   ];
   await chrome.storage.local.set({ [SKILLS_KEY]: examples });
 }
+
+// --- Composer draft ---------------------------------------------------------
+// Unsent text in the side panel's composer, kept so it survives a panel reload
+// or worker eviction. It is conversation content, so it follows the same rule
+// as saved chats: sealed when the vault is unlocked, not written while locked.
+const COMPOSER_DRAFT_KEY = 'ba_composer_draft';
+
+export async function saveComposerDraft(text: string): Promise<void> {
+  if (!text.trim()) return clearComposerDraft();
+  const state = await getVaultState();
+  if (state === 'locked') return;
+  await chrome.storage.local.set({ [COMPOSER_DRAFT_KEY]: state === 'unlocked' ? await vaultEncrypt(text) : text });
+}
+
+export async function loadComposerDraft(): Promise<string> {
+  const stored = (await chrome.storage.local.get(COMPOSER_DRAFT_KEY))[COMPOSER_DRAFT_KEY];
+  if (typeof stored !== 'string') return '';
+  return (await vaultDecrypt(stored)) ?? '';
+}
+
+export async function clearComposerDraft(): Promise<void> {
+  await chrome.storage.local.remove(COMPOSER_DRAFT_KEY);
+}

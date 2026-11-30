@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import manifest from '../../public/manifest.json';
 import { buildLearnPlaybook, sanitizeLearnEvent, type LearnRecording } from '../shared/learning';
 import { parseDraggedEmail } from '../shared/emailDrop';
-import { csvCell, toCsv } from '../shared/textFileSafety';
+import { csvCell, neutralizeDelimitedText, toCsv } from '../shared/textFileSafety';
+import { passphraseProblem } from '../shared/crypto';
 import { isUnencryptedRemoteEndpoint } from '../shared/url';
 import { invalidUrlArgument, KnownUrls } from '../shared/urlProvenance';
 import { sanitizeHtml } from '../sidebar/safeHtml';
@@ -75,6 +76,25 @@ describe('CSV export', () => {
     expect(csvCell('-12.5')).toBe('-12.5');
     expect(csvCell('+1,000')).toBe('"+1,000"');
     expect(toCsv(['a'], [['+cmd|x']])).toBe("a\r\n'+cmd|x");
+  });
+});
+
+describe('create_file CSV content', () => {
+  it('neutralises formula cells, quoted or not, and keeps everything else byte-for-byte', () => {
+    const input = 'name,total\r\n"=HYPERLINK(""x"")",-5\r\n@cmd,"a, b"\r\nplain,+1\n';
+    expect(neutralizeDelimitedText(input, ',')).toBe('name,total\r\n"\'=HYPERLINK(""x"")",-5\r\n\'@cmd,"a, b"\r\nplain,+1\n');
+    expect(neutralizeDelimitedText('a\t=1+1\n', '\t')).toBe("a\t'=1+1\n");
+    expect(neutralizeDelimitedText('', ',')).toBe('');
+  });
+});
+
+describe('vault passphrase', () => {
+  it('requires length and rejects trivially guessable ones', () => {
+    expect(passphraseProblem('short1!')).toMatch(/at least 12/);
+    expect(passphraseProblem('aaaaaaaaaaaaaa')).not.toBeNull();
+    expect(passphraseProblem('123456789012345')).not.toBeNull();
+    expect(passphraseProblem('passwordpassword1')).not.toBeNull();
+    expect(passphraseProblem('copper lantern mosaic')).toBeNull();
   });
 });
 

@@ -8,6 +8,7 @@
 // button. All user actions leave through the `send` prop — see Sidebar.
 // =============================================================================
 
+import { clearComposerDraft, loadComposerDraft, saveComposerDraft } from '../background/storage';
 import { toCsv } from '../shared/textFileSafety';
 import { memo } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -297,23 +298,20 @@ export const ChatPanel = memo(function ChatPanel({
     setMention(null);
     setMentionItems([]);
     // Clear persisted draft — user sent or discarded it
-    void chrome.storage.local.remove('ba_composer_draft');
+    void clearComposerDraft();
   };
   // Persist unsent composer text so it survives SW eviction / panel reload.
   const draftSaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const persistDraft = (value: string) => {
     if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
     draftSaveTimer.current = setTimeout(() => {
-      const v = value.trim();
-      if (v) void chrome.storage.local.set({ ba_composer_draft: value });
-      else void chrome.storage.local.remove('ba_composer_draft');
+      void saveComposerDraft(value);
     }, 300);
   };
 
   // Restore draft on mount (survives idle eviction).
   useEffect(() => {
-    chrome.storage.local.get('ba_composer_draft').then((r) => {
-      const d = r.ba_composer_draft as string | undefined;
+    loadComposerDraft().then((d) => {
       if (d && d.trim() && !getEditorText().trim()) setEditorText(d);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

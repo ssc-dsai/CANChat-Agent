@@ -124,3 +124,22 @@ export async function decryptString(dek: CryptoKey, payload: string): Promise<st
   const pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv as unknown as BufferSource }, dek, ct as unknown as BufferSource));
   return new TextDecoder().decode(pt);
 }
+
+export const MIN_PASSPHRASE_LENGTH = 12;
+const COMMON_PASSPHRASES = /^(pass(word|phrase)?|qwerty|letmein|welcome|admin|changeme|iloveyou|canchat)+[\d!@#$%]*$/i;
+
+/**
+ * Why a new vault passphrase is too weak, or null if it is acceptable. The
+ * passphrase is the only thing between a copied profile and every stored key,
+ * and it can be guessed offline, so length matters more than character rules.
+ */
+export function passphraseProblem(passphrase: string): string | null {
+  if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
+    return `Use at least ${MIN_PASSPHRASE_LENGTH} characters — several unrelated words work well.`;
+  }
+  if (new Set(passphrase.toLowerCase()).size < 6) return 'That passphrase repeats too few characters. Use several unrelated words.';
+  if (COMMON_PASSPHRASES.test(passphrase) || /^(\d+|(.{1,4})\2+)$/.test(passphrase)) {
+    return 'That passphrase is too easy to guess. Use several unrelated words.';
+  }
+  return null;
+}

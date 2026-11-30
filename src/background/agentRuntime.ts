@@ -21,6 +21,7 @@
 // testable in principle and decoupled from the panel.
 // =============================================================================
 
+import type { ElementDescription } from '../content/domExtractor';
 import type { ApprovalContext } from '../shared/messages';
 import type { PolicyDecision } from '../shared/policy';
 import { mapWithConcurrency } from '../shared/asyncPool';
@@ -145,7 +146,7 @@ import {
 } from './storage';
 import { deriveSummary, deriveTitle, derivePreview, parseConversationMeta } from '../shared/conversationMeta';
 import * as tabContext from './tabContextManager';
-import { mimeTypeForTextFile, safeTextFilename } from '../shared/textFileSafety';
+import { mimeTypeForTextFile, safeTextFileContent, safeTextFilename } from '../shared/textFileSafety';
 import {
   cancelScheduledTask,
   createScheduledTask,
@@ -269,6 +270,9 @@ const NO_SESSION_APPROVAL_TOOLS: ReadonlySet<string> = new Set([
   'start_research_job',
   'get_all_tab_contents',
 ]);
+
+/** Tools that act on one page element named by `selectorOrRef`. */
+const ELEMENT_ACTION_TOOLS: ReadonlySet<string> = new Set(['click_element', 'fill_input', 'submit_form']);
 
 /** Shorten for the approval card, saying how much was cut so nothing is silently hidden. */
 function clip(text: string, max: number): string {
@@ -730,6 +734,11 @@ export class AgentRuntime {
   }
 
   // ----- state for newly connected sidebars -----
+
+  /** True while a task the user started (not a scheduled or triggered one) is running. */
+  isAttendedRunActive(): boolean {
+    return this.status !== 'idle' && !this.unattended;
+  }
 
   fullState(): BackgroundEvent {
     return {
@@ -3277,7 +3286,13 @@ export class AgentRuntime {
           : undefined,
       };
       void this.audit({ eventType: 'APPROVAL_REQUESTED', tool: name, target, inputDigest, approvalId, unattended: false });
-      const approved = await this.requestApproval(reason, this.describeAction(name, args), boundContext);
+      // Show which control the action touches, not just its internal reference.
+      const element =
+        ELEMENT_ACTION_TOOLS.has(name) && target?.tabId !== undefined && typeof args.selectorOrRef === 'string'
+          ? await browser.describeElement(target.tabId, args.selectorOrRef)
+          : undefined;
+      if (stopped()) return stoppedResult();
+      const approved = await this.requestApproval(reason, this.describeAction(name, args, element), boundContext);
       if (stopped()) return stoppedResult();
       if (!approved) {
         this.finishActivity(activity, 'denied', 'User denied this action');
@@ -4473,10 +4488,11 @@ export class AgentRuntime {
 
   private createFile(args: Record<string, unknown>): string {
     const filename = safeTextFilename(String(args.filename ?? ''));
-    const content = String(args.content ?? '');
     if (!filename) {
       return 'Error: create_file needs a filename.';
     }
+    // CSV/TSV cells that a spreadsheet would run as formulas are made inert.
+    const content = safeTextFileContent(filename, String(args.content ?? ''));
     const fileArtifact: FileArtifact = {
       filename,
       mimeType: mimeTypeForTextFile(filename),
@@ -4765,16 +4781,28 @@ export class AgentRuntime {
     });
   }
 
-  private describeAction(name: string, args: Record<string, unknown>): string {
+  private describeAction(name: string, args: Record<string, unknown>, element?: ElementDescription): string {
+    // The control as the page labels it. The label is page text, so it is
+    // flattened, capped and quoted — it identifies the control, nothing more.
+    const flat = (v: string | undefined, max: number) =>
+      (v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+    const what = (): string => {
+      if (!element) return `element "${args.selectorOrRef}"`;
+      if (!element.found) return `element "${args.selectorOrRef}" (not currently on the page)`;
+      const kind = flat(element.role, 30) || flat(element.tag, 20) || 'element';
+      const label = flat(element.name, 120);
+      return label ? `the ${kind} labelled "${label}"` : `an unlabelled ${kind} ("${args.selectorOrRef}")`;
+    };
+    const goesTo = element?.found && element.destination ? `\nIt leads to: ${flat(element.destination, 300)}` : '';
     switch (name) {
       case 'get_all_tab_contents':
         return 'Read the contents of all open tabs';
       case 'click_element':
-        return `Click element "${args.selectorOrRef}" on tab ${args.tabId}`;
+        return `Click ${what()}${goesTo}`;
       case 'fill_input':
-        return `Type into element "${args.selectorOrRef}" on tab ${args.tabId}: "${clip(String(args.value), 2000)}"`;
+        return `Type into ${what()}${element?.inputType === 'password' ? ' (a password field)' : ''}: "${clip(String(args.value), 2000)}"`;
       case 'submit_form':
-        return `Submit the form at "${args.selectorOrRef}" on tab ${args.tabId}`;
+        return `Submit the form at ${what()}${goesTo}`;
       case 'run_javascript':
         return `Run JavaScript on tab ${args.tabId}`;
       case 'press_keys':

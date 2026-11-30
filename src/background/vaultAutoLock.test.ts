@@ -10,6 +10,7 @@ import {
   normalizeAutoLockMinutes,
   registerVaultAutoLock,
   setupVault,
+  setVaultActivityPolicy,
   setVaultAutoLockMinutes,
   unlockVault,
   vaultDecrypt,
@@ -123,6 +124,22 @@ describe('vault idle auto-lock', () => {
     }
     advance(30);
     expect(await getVaultState()).toBe('locked');
+  });
+
+  it('background use does not push the deadline out when the policy says so', async () => {
+    await setupVault(PASS);
+    const sealed = await vaultEncrypt('sk-secret');
+    setVaultActivityPolicy(() => false);
+    try {
+      for (let i = 0; i < 2; i++) {
+        advance(14);
+        expect(await vaultDecrypt(sealed)).toBe('sk-secret'); // hourly mail refresh, scheduled job…
+      }
+      advance(3); // 31 minutes since the user last did anything
+      expect(await getVaultState()).toBe('locked');
+    } finally {
+      setVaultActivityPolicy(() => true);
+    }
   });
 
   it('merely checking the state is not activity', async () => {

@@ -68,6 +68,9 @@ export function mimeTypeForTextFile(filename: string): string {
   return TEXT_MIME[fileExtension(filename)] ?? 'text/plain';
 }
 
+/** A plain (possibly signed) number: never a formula, so left as typed. */
+const PLAIN_NUMBER = /^[+-]?\d[\d,]*(\.\d+)?%?$/;
+
 /**
  * One CSV cell. Spreadsheet apps run a cell starting with = + - @ (or a tab /
  * carriage return) as a formula, which can call out to the network or launch
@@ -76,11 +79,56 @@ export function mimeTypeForTextFile(filename: string): string {
  * (including negatives) are left alone.
  */
 export function csvCell(value: string): string {
-  const risky = /^[=+\-@\t\r]/.test(value) && !/^[+-]?\d[\d,]*(\.\d+)?%?$/.test(value);
+  const risky = /^[=+\-@\t\r]/.test(value) && !PLAIN_NUMBER.test(value);
   const v = risky ? `'${value}` : value;
   return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
 export function toCsv(columns: string[], rows: string[][]): string {
   return [columns, ...rows].map((r) => r.map((c) => csvCell(c ?? '')).join(',')).join('\r\n');
+}
+
+/**
+ * Neutralise formula cells in delimited text the agent wrote as a whole file
+ * (create_file with .csv / .tsv). Walks the text cell by cell, respecting
+ * quoted cells, and prefixes a risky cell's content with an apostrophe.
+ */
+export function neutralizeDelimitedText(content: string, delimiter: ',' | '\t'): string {
+  let out = '';
+  let i = 0;
+  const n = content.length;
+  while (i < n) {
+    // At the start of a cell.
+    if (content[i] === '"') {
+      let j = i + 1;
+      while (j < n) {
+        if (content[j] === '"') {
+          if (content[j + 1] === '"') j += 2;
+          else break;
+        } else j++;
+      }
+      const inner = content.slice(i + 1, j);
+      out += `"${/^[=+\-@\t\r]/.test(inner) && !PLAIN_NUMBER.test(inner) ? "'" : ''}${inner}"`;
+      i = Math.min(j + 1, n);
+    } else {
+      let j = i;
+      while (j < n && content[j] !== delimiter && content[j] !== '\n' && content[j] !== '\r') j++;
+      const cell = content.slice(i, j);
+      out += /^[=+\-@]/.test(cell) && !PLAIN_NUMBER.test(cell) ? `'${cell}` : cell;
+      i = j;
+    }
+    // Copy through to the next cell start (anything after a closing quote, then the separator).
+    while (i < n && content[i] !== delimiter && content[i] !== '\n' && content[i] !== '\r') out += content[i++];
+    while (i < n && (content[i] === '\n' || content[i] === '\r')) out += content[i++];
+    if (i < n && content[i] === delimiter) out += content[i++];
+  }
+  return out;
+}
+
+/** create_file content, made safe for the format its filename implies. */
+export function safeTextFileContent(filename: string, content: string): string {
+  const ext = fileExtension(filename);
+  if (ext === 'csv') return neutralizeDelimitedText(content, ',');
+  if (ext === 'tsv') return neutralizeDelimitedText(content, '\t');
+  return content;
 }

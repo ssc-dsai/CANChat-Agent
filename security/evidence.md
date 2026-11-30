@@ -445,16 +445,24 @@ Regression tests: `src/security/reviewHardening.test.ts`.
 | Activity log | Raw tool arguments | `redactArgs` |
 | Word add-in dev proxy | `Access-Control-Allow-Origin: *` | Add-in origin only, body cap |
 
-**Still open from this pass** (need a product decision or larger change)
+**Follow-up (same review)**
+
+| Area | Was | Now |
+|---|---|---|
+| Restore confirmation | Model-profile changes truncated to 80 characters of JSON; memory, lessons, skill metadata and site text changed silently | Per-profile, per-field lines; role assignments; memory/lesson counts; skill description and site binding; site description, trust level and sign-in method (`backupRestore.ts`) |
+| Click / type / submit cards | Showed an internal element reference | Show the control's role and label as the page gives it, and where a link or form leads (`describeElement`) |
+| In-flight checkpoint, composer draft | Plaintext regardless of the vault | Sealed when the vault is unlocked; not written while locked |
+| Vault idle lock | Any decrypt counted as activity, so hourly mail refresh or scheduled jobs kept it unlocked | Only extension-page use, side-panel commands and attended runs count (`setVaultActivityPolicy`) |
+| Vault passphrase | 8 characters, no other check | 12 characters, with repeated/common/numeric-only passphrases refused (`passphraseProblem`) |
+| `create_file` CSV/TSV | Formula cells written as-is | Neutralised cell by cell |
+| Ingest limits | `.eml`/`.msg` parsed at any size; SharePoint result paths fetched from any origin; documents buffered unbounded | Upload size cap; SharePoint paths pinned to the configured origin; 100 MB document cap, 25 MB text cap |
+| `create_powerpoint` unattended | Denied (classified as a write) while the other file generators were allowed | Classified with the other local generators |
+
+**Still open from this pass** (need a product decision)
 
 - Memory and "lesson" writes are auto-allowed when attended and can be seeded from page text (persistent prompt injection). Needs a review queue or approval when the turn read untrusted content.
-- Restore confirmation truncates model-profile diffs and does not list memory, lesson, capability-text or skill-metadata changes.
-- `click_element` / `submit_form` approval cards show an element ref, not its label.
-- `ba_inflight` checkpoint and the composer draft are stored unencrypted regardless of the vault.
-- Background decrypts (mail refresh, schedules) count as activity and can keep the vault from idle-locking.
-- `create_file` CSV/TSV content is not formula-neutralised; `.eml`/`.msg` drops and SharePoint fetches lack size caps; SharePoint result paths are not pinned to the configured origin.
-- Graph OAuth sends no `state` (PKCE mitigates); audit digests are unsalted; vault passphrase minimum is 8 characters with no strength check.
 - `http://` endpoints are warned about, not blocked (item 5 below).
+- Graph OAuth sends no `state` (PKCE mitigates); audit digests are unsalted; changing the passphrase keeps the same data key.
 
 ---
 

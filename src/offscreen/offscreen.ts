@@ -102,6 +102,8 @@ function withDownloadParam(url: string): string | null {
   }
 }
 
+const MAX_DOCUMENT_BYTES = 100 * 1024 * 1024;
+
 /** Fetch a document's bytes, retrying once with a download hint if the server handed back an HTML viewer page instead of the file (common for SharePoint document paths). */
 async function fetchDocumentBytes(url: string): Promise<{ ok: true; data: ArrayBuffer } | { ok: false; error: string }> {
   let data: ArrayBuffer;
@@ -109,7 +111,12 @@ async function fetchDocumentBytes(url: string): Promise<{ ok: true; data: ArrayB
     // credentials:'include' so cookie-gated documents work under the host permission.
     const res = await fetch(url, { credentials: 'include' });
     if (!res.ok) return { ok: false, error: `Could not fetch the file (HTTP ${res.status}).` };
+    const declared = Number(res.headers.get('content-length'));
+    if (Number.isFinite(declared) && declared > MAX_DOCUMENT_BYTES) {
+      return { ok: false, error: `The file is too large to read (${Math.round(declared / 1048576)} MB; the limit is ${MAX_DOCUMENT_BYTES / 1048576} MB).` };
+    }
     data = await res.arrayBuffer();
+    if (data.byteLength > MAX_DOCUMENT_BYTES) return { ok: false, error: 'The file is too large to read.' };
   } catch (e) {
     return { ok: false, error: `Could not fetch the file: ${String(e)}` };
   }

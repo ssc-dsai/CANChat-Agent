@@ -191,7 +191,6 @@ export const TOOL_ACTION_CLASS: Record<string, ActionClass> = {
 
   // --- low-risk write (drafting into an unsent form; local-only writes) --
   add_to_repo: 'low_risk_write', // ingests a page into the local RAG store (no external effect)
-  create_powerpoint: 'low_risk_write', // generates a local file, like create_word_document
   save_memory: 'low_risk_write', // local memory note
   update_memory: 'low_risk_write',
   delete_memory: 'low_risk_write', // local note removal — not an external record deletion

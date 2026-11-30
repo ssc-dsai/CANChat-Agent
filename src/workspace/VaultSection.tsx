@@ -1,3 +1,4 @@
+import { MIN_PASSPHRASE_LENGTH, passphraseProblem } from '../shared/crypto';
 import { useEffect, useState } from 'preact/hooks';
 import {
   changePassphrase,
@@ -24,7 +25,7 @@ const NOT_COVERED =
 
 function autoLockText(minutes: number): string {
   return minutes > 0
-    ? `Locks automatically after ${minutes} minute${minutes === 1 ? '' : 's'} in which no secret is used (agent tasks and scheduled jobs count as use), and whenever the browser closes.`
+    ? `Locks automatically after ${minutes} minute${minutes === 1 ? '' : 's'} without you using the extension (scheduled jobs and background mail refresh do not count, and stop working once it locks), and whenever the browser closes.`
     : 'Idle auto-lock is off: the vault stays unlocked until you lock it or the browser closes.';
 }
 
@@ -61,7 +62,8 @@ export function VaultSection() {
   };
 
   const create = async () => {
-    if (pass.length < 8) return setMsg({ ok: false, text: 'Use a passphrase of at least 8 characters.' });
+    const weak = passphraseProblem(pass);
+    if (weak) return setMsg({ ok: false, text: weak });
     if (pass !== confirm) return setMsg({ ok: false, text: 'The passphrases do not match.' });
     setBusy(true);
     try {
@@ -118,7 +120,8 @@ export function VaultSection() {
   };
 
   const change = async () => {
-    if (next.length < 8) return setMsg({ ok: false, text: 'Use a new passphrase of at least 8 characters.' });
+    const weak = passphraseProblem(next);
+    if (weak) return setMsg({ ok: false, text: weak });
     setBusy(true);
     try {
       const ok = await changePassphrase(pass, next);
@@ -171,7 +174,7 @@ export function VaultSection() {
           <>
             <label class="field">
               <span>Passphrase</span>
-              <input type="password" value={pass} onInput={(e) => setPass((e.target as HTMLInputElement).value)} placeholder="at least 8 characters" />
+              <input type="password" value={pass} onInput={(e) => setPass((e.target as HTMLInputElement).value)} placeholder={`at least ${MIN_PASSPHRASE_LENGTH} characters`} />
             </label>
             <label class="field">
               <span>Confirm passphrase</span>
@@ -221,7 +224,7 @@ export function VaultSection() {
             </label>
             <label class="field">
               <span>New passphrase</span>
-              <input type="password" value={next} onInput={(e) => setNext((e.target as HTMLInputElement).value)} placeholder="at least 8 characters" />
+              <input type="password" value={next} onInput={(e) => setNext((e.target as HTMLInputElement).value)} placeholder={`at least ${MIN_PASSPHRASE_LENGTH} characters`} />
             </label>
             <div class="settings-actions">
               <button class="btn" onClick={lock} disabled={busy}>Lock now</button>

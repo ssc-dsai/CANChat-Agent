@@ -101,6 +101,23 @@ async function readSessionValue<T>(key: string): Promise<T | undefined> {
 
 let lastActivityWrite = 0;
 
+// Whether using a secret right now counts as the user being active. Extension
+// pages always do (someone is looking at them). The service worker narrows
+// this to attended agent runs, so hourly mail refreshes and scheduled jobs
+// cannot keep the vault unlocked forever on their own.
+let usageCountsAsActivity: () => boolean = () => true;
+
+export function setVaultActivityPolicy(policy: () => boolean): void {
+  usageCountsAsActivity = policy;
+}
+
+/** Record direct user interaction (a command from the side panel). No-op when locked. */
+export async function noteVaultUserActivity(): Promise<void> {
+  if (!(await readSessionValue<string>(DEK_SESSION_KEY))) return;
+  const now = Date.now();
+  if (Math.abs(now - lastActivityWrite) >= ACTIVITY_WRITE_THROTTLE_MS) await stampActivity(now);
+}
+
 async function stampActivity(now: number): Promise<void> {
   lastActivityWrite = now;
   try {
@@ -293,14 +310,14 @@ async function cacheDek(dek: CryptoKey): Promise<void> {
   scheduleAutoLockAlarm();
 }
 
-/** The unlocked DEK (null when no vault, locked, or idle-expired). Each use counts as activity. */
+/** The unlocked DEK (null when no vault, locked, or idle-expired). A use counts as activity when the activity policy says so. */
 async function unlockedDek(): Promise<CryptoKey | null> {
   const vault = await readVault();
   if (!vault) return null;
   const raw = await readSessionDekRaw(vault);
   if (!raw) return null;
   const now = Date.now();
-  if (Math.abs(now - lastActivityWrite) >= ACTIVITY_WRITE_THROTTLE_MS) await stampActivity(now);
+  if (usageCountsAsActivity() && Math.abs(now - lastActivityWrite) >= ACTIVITY_WRITE_THROTTLE_MS) await stampActivity(now);
   return importDek(raw);
 }
 

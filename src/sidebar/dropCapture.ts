@@ -9,7 +9,7 @@
 // The DataTransfer is only valid *during* the drop event, so every read here is
 // synchronous — no awaits between the event and the last `getData`.
 
-import { classifyUpload } from '../shared/uploadFile';
+import { classifyUpload, MAX_UPLOAD_BYTES } from '../shared/uploadFile';
 import { emailFileName, emailMarkdown, looksLikeEmail, parseDraggedEmail, type ParsedEmail } from '../shared/emailDrop';
 import { parseEml } from '../shared/emlParse';
 import { parseMsg } from '../shared/msgParse';
@@ -60,6 +60,11 @@ function emailItem(parsed: ParsedEmail): DroppedItem {
   return { file, email: { subject: parsed.subject, from: parsed.from, date: parsed.date, snippet: parsed.snippet } };
 }
 
+/** Mail files are parsed in the panel's own thread, so they share the upload size cap. */
+function withinUploadLimit(f: File): boolean {
+  return f.size <= MAX_UPLOAD_BYTES;
+}
+
 function isEmlFile(f: File): boolean {
   return /\.eml$/i.test(f.name) || f.type === 'message/rfc822';
 }
@@ -107,7 +112,7 @@ export async function captureDropFull(dt: DataTransfer | null): Promise<DroppedI
   const items: DroppedItem[] = allFiles
     .filter((f) => classifyUpload(f.name, f.type))
     .map((file) => ({ file }));
-  for (const f of allFiles.filter(isEmlFile)) {
+  for (const f of allFiles.filter(isEmlFile).filter(withinUploadLimit)) {
     try {
       const parsed = parseEml(await f.text());
       if (parsed.body.trim() || parsed.subject) items.push(emailItem(parsed));
@@ -115,7 +120,7 @@ export async function captureDropFull(dt: DataTransfer | null): Promise<DroppedI
       // Unreadable .eml — skip it rather than failing the whole drop.
     }
   }
-  for (const f of allFiles.filter(isMsgFile)) {
+  for (const f of allFiles.filter(isMsgFile).filter(withinUploadLimit)) {
     try {
       const parsed = parseMsg(await f.arrayBuffer());
       if (parsed.body.trim() || parsed.subject) items.push(emailItem(parsed));
@@ -141,7 +146,9 @@ export async function captureDropFull(dt: DataTransfer | null): Promise<DroppedI
 export async function itemsFromFiles(files: File[]): Promise<DroppedItem[]> {
   const items: DroppedItem[] = [];
   for (const f of files) {
-    if (isEmlFile(f)) {
+    if ((isEmlFile(f) || isMsgFile(f)) && !withinUploadLimit(f)) {
+      continue; // too large to parse in the panel
+    } else if (isEmlFile(f)) {
       try {
         const parsed = parseEml(await f.text());
         if (parsed.body.trim() || parsed.subject) items.push(emailItem(parsed));

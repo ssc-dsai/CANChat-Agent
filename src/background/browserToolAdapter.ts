@@ -17,6 +17,7 @@
 // throwing — so the agent loop always gets a readable tool result.
 // =============================================================================
 
+import type { ElementDescription } from '../content/domExtractor';
 import type { ContentRequest } from '../shared/messages';
 import type {
   ActionResult,
@@ -536,6 +537,21 @@ export async function readAppContent(tabId: number): Promise<string> {
     });
   }
   return JSON.stringify(result);
+}
+
+/**
+ * Describe the element an action would touch (label, role, link/form
+ * destination) for the approval card. Best-effort: undefined when the page
+ * can't be asked.
+ */
+export async function describeElement(tabId: number, selectorOrRef: string): Promise<ElementDescription | undefined> {
+  try {
+    await ensureContentScript(tabId);
+    const d = await sendToTab<ElementDescription>(tabId, { kind: 'ba_describe', refIdOrSelector: selectorOrRef });
+    return d && typeof d === 'object' ? d : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function clickElement(tabId: number, selectorOrRef: string): Promise<ActionResult> {

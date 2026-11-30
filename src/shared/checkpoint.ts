@@ -11,6 +11,7 @@
 // means "a task was cut off here".
 // =============================================================================
 
+import { getVaultState, vaultDecrypt, vaultEncrypt } from '../background/vault';
 import type { PlanStepStatus } from './types';
 
 const INFLIGHT_KEY = 'ba_inflight';
@@ -33,14 +34,31 @@ export interface InFlightCheckpoint {
   updatedAt: string; // ISO-8601
 }
 
+// The checkpoint holds the user's last message, findings and plan — the same
+// content as the conversation — so it gets the same at-rest treatment: sealed
+// when a vault is unlocked, plaintext when there is no vault, and not written
+// at all while the vault is locked (never plaintext beside encrypted chats).
 export async function writeCheckpoint(cp: InFlightCheckpoint): Promise<void> {
-  await chrome.storage.local.set({ [INFLIGHT_KEY]: cp });
+  const state = await getVaultState();
+  if (state === 'locked') return;
+  const value = state === 'unlocked' ? { __enc: await vaultEncrypt(JSON.stringify(cp)) } : cp;
+  await chrome.storage.local.set({ [INFLIGHT_KEY]: value });
 }
 
 export async function readCheckpoint(): Promise<InFlightCheckpoint | null> {
   const result = await chrome.storage.local.get(INFLIGHT_KEY);
-  const cp = result[INFLIGHT_KEY] as InFlightCheckpoint | undefined;
-  return cp ?? null;
+  const stored = result[INFLIGHT_KEY] as InFlightCheckpoint | { __enc: string } | undefined;
+  if (!stored) return null;
+  if ('__enc' in stored) {
+    const json = await vaultDecrypt(stored.__enc);
+    if (json === null) return null; // locked or erased
+    try {
+      return JSON.parse(json) as InFlightCheckpoint;
+    } catch {
+      return null;
+    }
+  }
+  return stored;
 }
 
 export async function clearCheckpoint(): Promise<void> {

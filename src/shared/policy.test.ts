@@ -163,9 +163,16 @@ describe('classifyTool', () => {
   });
 
   it('treats local-only writes (memory, repo ingest, file gen) as low-risk, no prompt', () => {
-    for (const tool of ['add_to_repo', 'save_memory', 'update_memory', 'delete_memory', 'create_powerpoint']) {
+    for (const tool of ['add_to_repo', 'save_memory', 'update_memory', 'delete_memory']) {
       const d = evaluatePolicy(base({ tool, actionClass: classifyTool(tool, READ_ONLY) }));
       expect(d.kind, `${tool} should be allowed without approval`).toBe('allow');
+    }
+  });
+
+  it('lets local file generators run unattended (their output goes to Products)', () => {
+    for (const tool of ['create_file', 'create_word_document', 'create_powerpoint']) {
+      const d = evaluatePolicy(base({ tool, actionClass: classifyTool(tool, READ_ONLY_TOOLS), attended: false }));
+      expect(d.kind, `${tool} should run unattended`).toBe('allow');
     }
   });
 

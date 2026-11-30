@@ -101,7 +101,7 @@ import {
 import { probeEnvironment } from './envProbe';
 import { applyDecay, MEMORY_NODE_CAP, pruneGraph } from '../shared/memoryGraph';
 import { memoryIndexRemove, memoryIndexUpsert } from './memoryIndex';
-import { getVaultState, registerVaultAutoLock, vaultDecrypt, vaultEncrypt } from './vault';
+import { getVaultState, noteVaultUserActivity, registerVaultAutoLock, setVaultActivityPolicy, vaultDecrypt, vaultEncrypt } from './vault';
 import { withSwKeepalive } from './swKeepalive';
 import { isTrustedExtensionSender } from '../shared/messageValidation';
 import { authorizePort, authorizeRuntimeMessage, senderHostMatches, type ExtensionIdentity } from '../shared/senderTrust';
@@ -312,6 +312,10 @@ const runtime = new AgentRuntime(broadcast);
 // The service worker may have just been revived after eviction. Restore the
 // in-flight checkpoint (if a task was cut off) or the last idle conversation
 // so the panel doesn't appear to have "switched to a new chat".
+// Only an agent run the user is attending keeps the vault's idle clock going;
+// scheduled jobs, triggers and mail refreshes do not.
+setVaultActivityPolicy(() => runtime.isAttendedRunActive());
+
 const runtimeReady: Promise<void> = runtime.recoverInFlight().catch(() => {});
 // Also fan the restored state to any ports that connect after the promise
 void runtimeReady.then(() => {
@@ -344,6 +348,8 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 
   port.onMessage.addListener((command: SidebarCommand) => {
+    // Anything but the keepalive ping is the user doing something in the panel.
+    if (command.type !== 'ping') void noteVaultUserActivity();
     switch (command.type) {
       case 'user_message':
         void runtime.handleUserMessage(command.text, command.mentions);
