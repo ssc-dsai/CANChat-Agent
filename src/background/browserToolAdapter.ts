@@ -750,6 +750,7 @@ export async function callWebmcpTool(
   tabId: number,
   name: string,
   args: Record<string, unknown>,
+  approvedOrigin?: string,
 ): Promise<string> {
   let tab: chrome.tabs.Tab;
   try {
@@ -759,6 +760,13 @@ export async function callWebmcpTool(
   }
   if (isRestrictedUrl(tab.url ?? '')) {
     return JSON.stringify({ __error: 'Cannot run scripts on browser-internal pages.' });
+  }
+  // The user approved this tool on one site; a tab that navigated while the
+  // card was open must not run a same-named tool from a different site.
+  if (approvedOrigin !== undefined && urlOrigin(tab.url) !== approvedOrigin) {
+    return JSON.stringify({
+      __error: `The tab changed site after approval (approved ${approvedOrigin}, now ${urlOrigin(tab.url) ?? 'no origin'}). The tool was not called.`,
+    });
   }
   try {
     const injection = await chrome.scripting.executeScript({

@@ -422,6 +422,42 @@ the model/MCP/tiles) are still required for use with personal information.
 
 ---
 
+## Review pass — 2026-11-30 (trust boundaries, agent tools, secrets, rendering)
+
+Regression tests: `src/security/reviewHardening.test.ts`.
+
+**Fixed**
+
+| Area | Was | Now |
+|---|---|---|
+| Extension storage | Content scripts (every site) could read/write `chrome.storage.local` directly, bypassing sender checks | `setAccessLevel('TRUSTED_CONTEXTS')` at worker start; the Learn recorder asks the worker by message (`serviceWorker.ts`, `interactionRecorder.ts`) |
+| Learn mode | Script-dispatched events and page-written labels/titles went verbatim into an auto-activated skill; narrow redaction | `isTrusted` only; events validated, flattened and capped (`sanitizeLearnEvent`); playbook marks quoted text as data; card/OTP/ID fields, textareas and selects redacted |
+| URL provenance | Skipped when `url` was not a string; fragment ignored in the check but sent on open; research jobs had no check at all | Non-string `url` refused; model-appended fragments dropped; research jobs carry a per-item ledger and only follow links they saw (`urlProvenance.ts`, `researchJob.ts`) |
+| `search_known_sites` | Returned whole registry entries, including MCP/auth tokens, to the model | Name, description, kind, URL and search template only |
+| Unshared tabs | Reachable through `run_subtasks` and `read_tab_group(name)` | Sub-agents refused; a named group other than the conversation's needs approval (denied unattended) |
+| Approvals | `schedule_task` card hid the stored prompt; one "allow for session" covered every later schedule/skill/draft/research call; `draft_email` hid cc/bcc/body | Full prompt, recipients and body shown; persistence tools are never session-approvable |
+| WebMCP | No origin re-check after approval | Approved origin compared at call time (`callWebmcpTool`) |
+| Vault | Conversations re-written in plaintext once the vault locked; Advanced settings stored embedding/transcription keys unsealed | Conversation writes skipped while locked; Advanced settings go through `saveSettings` |
+| Endpoints | Unvalidated `awsRegion` built the Mantle host; Graph paging followed any `@odata.nextLink` with the bearer token | Region pattern enforced; paging limited to `graph.microsoft.com`; UI warns on `http://` to a non-loopback host |
+| Rendering | `<area href>` survived sanitizing; citation chips could break out of an attribute; no `style-src` | `map`/`area`/`usemap` forbidden; attributes containing `[[` dropped; CSP adds `style-src`, `font-src`, `frame-src 'none'`, `base-uri 'none'` |
+| Exports / ingest | CSV formula injection; quadratic regex on pasted text; unbounded skill-zip inflation | Formula cells prefixed; linear, bounded header match; zip entry/size limits |
+| Manifest | Unused `cookies` permission; `models/*`, `litert/*` web-accessible to all sites | Both removed |
+| Activity log | Raw tool arguments | `redactArgs` |
+| Word add-in dev proxy | `Access-Control-Allow-Origin: *` | Add-in origin only, body cap |
+
+**Still open from this pass** (need a product decision or larger change)
+
+- Memory and "lesson" writes are auto-allowed when attended and can be seeded from page text (persistent prompt injection). Needs a review queue or approval when the turn read untrusted content.
+- Restore confirmation truncates model-profile diffs and does not list memory, lesson, capability-text or skill-metadata changes.
+- `click_element` / `submit_form` approval cards show an element ref, not its label.
+- `ba_inflight` checkpoint and the composer draft are stored unencrypted regardless of the vault.
+- Background decrypts (mail refresh, schedules) count as activity and can keep the vault from idle-locking.
+- `create_file` CSV/TSV content is not formula-neutralised; `.eml`/`.msg` drops and SharePoint fetches lack size caps; SharePoint result paths are not pinned to the configured origin.
+- Graph OAuth sends no `state` (PKCE mitigates); audit digests are unsalted; vault passphrase minimum is 8 characters with no strength check.
+- `http://` endpoints are warned about, not blocked (item 5 below).
+
+---
+
 ## Open findings (remediation backlog)
 
 1. **SC-28 / SC-28(1) / MP-5 — at-rest & export encryption.** API key + PII stored and exported in

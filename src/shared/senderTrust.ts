@@ -61,11 +61,12 @@ export function isExtensionBackgroundSender(sender: SenderLike | undefined | nul
 
 /**
  * The only runtime message types our content scripts send
- * (src/content/interactionRecorder.ts). Every other type — vault ops, repo /
+ * (src/content/interactionRecorder.ts): recorded steps, and a query for
+ * whether the sender's own site is being recorded. Every other type — vault ops, repo /
  * knowledge-base export/import/delete, scheduled tasks, triggers, settings,
  * providers, projects, memory — is restricted to extension pages.
  */
-export const CONTENT_SCRIPT_MESSAGE_TYPES: ReadonlySet<string> = new Set(['learn_record_event']);
+export const CONTENT_SCRIPT_MESSAGE_TYPES: ReadonlySet<string> = new Set(['learn_record_event', 'learn_get_state']);
 
 /** Long-lived port names, each accepted only from extension pages. */
 export const EXTENSION_PAGE_PORT_NAMES: ReadonlySet<string> = new Set(['sidebar']);

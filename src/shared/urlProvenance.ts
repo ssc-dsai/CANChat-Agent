@@ -80,6 +80,26 @@ export function normalizeNavUrl(raw: string): string | null {
   return s;
 }
 
+function fragmentOf(raw: string): string {
+  try {
+    const h = new URL(raw.trim()).hash;
+    return h.length > 1 ? h : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Tool arguments come straight from the model and are not schema-checked. The
+ * provenance gate inspects `args.url` as a string, so anything else (an array
+ * or object that would later stringify into a URL) is refused outright.
+ */
+export function invalidUrlArgument(tool: string, args: Record<string, unknown>): string | null {
+  if (!URL_FETCH_TOOLS.has(tool)) return null;
+  if (args.url === undefined || args.url === null || typeof args.url === 'string') return null;
+  return `Error: ${tool} requires "url" to be a single text string.`;
+}
+
 /** Every http(s) URL written in free text (used for the user's own messages). */
 export function extractUrlsFromText(text: string): string[] {
   const out: string[] = [];
@@ -140,6 +160,23 @@ export class KnownUrls {
     const n = normalizeNavUrl(raw);
     if (!n || this.urls.size >= MAX_KNOWN_URLS) return;
     this.urls.add(n);
+    const frag = fragmentOf(raw);
+    if (frag) this.urls.add(n + frag);
+  }
+
+  /**
+   * The URL to actually open for a trusted `raw`. Comparison ignores the
+   * fragment, but a fragment is still data the destination page's script can
+   * read (location.hash), so one the model appended to a seen URL is dropped;
+   * a fragment that was itself seen (an in-page anchor, a #/route) is kept.
+   */
+  withoutUnseenFragment(raw: string): string {
+    const frag = fragmentOf(raw);
+    if (!frag) return raw;
+    const n = normalizeNavUrl(raw);
+    if (n && this.urls.has(n + frag)) return raw;
+    const cut = raw.indexOf('#');
+    return cut >= 0 ? raw.slice(0, cut) : raw;
   }
 
   addFromUserText(text: string): void {

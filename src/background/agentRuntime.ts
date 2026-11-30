@@ -29,7 +29,7 @@ import { resolveAuth } from '../shared/capabilities';
 import { classifyTool, evaluatePolicy, isApprovalStillValid, sessionApprovalKey } from '../shared/policy';
 import { MAX_SCRIPT_CHARS, scriptRiskWarnings, scriptTargetScope, urlOrigin } from '../shared/scriptRisk';
 import { UNTRUSTED_CONTENT_RULE, UNTRUSTED_OUTPUT_TOOLS, unwrapUntrusted, wrapUntrusted } from '../shared/untrustedContent';
-import { extractUrlsFromText, KnownUrls, normalizeNavUrl, URL_FETCH_TOOLS, URL_HARVEST_TOOLS } from '../shared/urlProvenance';
+import { extractUrlsFromText, invalidUrlArgument, KnownUrls, normalizeNavUrl, URL_FETCH_TOOLS, URL_HARVEST_TOOLS } from '../shared/urlProvenance';
 import { redactArgs, sha256Hex, type AuditEvent } from '../shared/audit';
 import { appendAuditEvent, deleteAuditLog } from '../shared/auditLog';
 import { clearCheckpoint, readCheckpoint, writeCheckpoint } from '../shared/checkpoint';
@@ -254,6 +254,21 @@ const TAB_SCOPED_TOOLS: ReadonlySet<string> = new Set(
     .map((t) => t.function.name)
     .filter((n) => n !== 'run_javascript' && n !== 'run_subtasks'),
 );
+
+/**
+ * Tools whose effect outlives the turn (stored instructions, drafts, background
+ * jobs) or that read every tab. Each call is its own decision: "allow for this
+ * session" is never offered, since there is no site to scope it to.
+ */
+const NO_SESSION_APPROVAL_TOOLS: ReadonlySet<string> = new Set([
+  'schedule_task',
+  'cancel_scheduled_task',
+  'save_app_playbook',
+  'save_as_skill',
+  'draft_email',
+  'start_research_job',
+  'get_all_tab_contents',
+]);
 
 /** Shorten for the approval card, saying how much was cut so nothing is silently hidden. */
 function clip(text: string, max: number): string {
@@ -539,7 +554,17 @@ function searchKnownSites(capabilities: CapabilityRegistryEntry[], query: string
   if (scored.length === 0) {
     return `No matches among ${capabilities.length} known sites. Fall back to search_web or ask the user.`;
   }
-  return JSON.stringify(scored.map(({ c }) => c));
+  // Only what the model needs to pick a site. Entries also hold credentials
+  // (MCP tokens, auth config) that must never reach the model or its provider.
+  return JSON.stringify(
+    scored.map(({ c }) => ({
+      name: c.name,
+      description: c.description,
+      kind: c.kind,
+      url: c.url,
+      searchUrlTemplate: c.searchUrlTemplate,
+    })),
+  );
 }
 
 interface PendingApproval {
@@ -2728,6 +2753,8 @@ export class AgentRuntime {
     args: Record<string, unknown>,
     capabilities: CapabilityRegistryEntry[],
   ): Promise<string> {
+    const badUrl = invalidUrlArgument(name, args);
+    if (badUrl) return badUrl;
     if (URL_FETCH_TOOLS.has(name) && typeof args.url === 'string' && args.url.trim()) {
       const trust = this.urlLedger().check(args.url, knownSiteHosts(capabilities));
       if (!trust.trusted) {
@@ -2736,6 +2763,18 @@ export class AgentRuntime {
           'Use a link from a page you read, or search for it.'
         );
       }
+      if (trust.why === 'seen') args = { ...args, url: this.urlLedger().withoutUnseenFragment(args.url) };
+    }
+    // Sub-agents can't ask the user, so tabs and tab groups the user hasn't
+    // shared with this conversation are simply off limits to them.
+    if (TAB_SCOPED_TOOLS.has(name) && args.tabId !== undefined) {
+      const tabId = Number(args.tabId);
+      if (!Number.isFinite(tabId) || (await this.unsharedTab(tabId))) {
+        return `Error: tab ${String(args.tabId)} has not been shared with this conversation, so a subtask may not use it.`;
+      }
+    }
+    if (name === 'get_all_tab_contents' || (name === 'read_tab_group' && this.isOtherTabGroup(args.name))) {
+      return `Error: ${name} would read tabs that have not been shared with this conversation, so a subtask may not use it.`;
     }
     const result = await this.dispatchTool(name, args);
     if (URL_HARVEST_TOOLS.has(name)) this.urlLedger().addFromToolResult(result);
@@ -3135,8 +3174,9 @@ export class AgentRuntime {
     let unseenUrl: string | undefined;
     if (decision.kind !== 'deny' && URL_FETCH_TOOLS.has(name) && typeof args.url === 'string' && args.url.trim()) {
       const trust = this.urlLedger().check(args.url, knownSiteHosts(capabilities));
+      if (trust.trusted && trust.why === 'seen') args = { ...args, url: this.urlLedger().withoutUnseenFragment(args.url) };
       if (!trust.trusted) {
-        unseenUrl = args.url.trim();
+        unseenUrl = String(args.url).trim();
         decision = this.unattended
           ? { kind: 'deny', rule: 'unattended_unseen_url' }
           : { kind: 'needs_approval', reasonClass: 'external_comms' };
@@ -3171,7 +3211,16 @@ export class AgentRuntime {
         };
       }
     }
-    if (unseenUrl) sessionKey = undefined;
+    // A named tab group other than this conversation's own is a set of tabs the
+    // user hasn't shared: same rule as a single unshared tab.
+    let otherGroup: string | undefined;
+    if (decision.kind !== 'deny' && name === 'read_tab_group' && this.isOtherTabGroup(args.name)) {
+      otherGroup = String(args.name).trim();
+      sessionKey = undefined;
+      if (this.unattended) decision = { kind: 'deny', rule: 'unattended_unshared_tab' };
+      else if (decision.kind === 'allow') decision = { kind: 'needs_approval', reasonClass: 'read' };
+    }
+    if (unseenUrl || NO_SESSION_APPROVAL_TOOLS.has(name)) sessionKey = undefined;
     void this.audit({
       eventType: 'POLICY_DECISION', tool: name, target, inputDigest,
       policyDecision: decision.kind === 'allow' ? 'allow' : decision.kind === 'deny' ? 'deny' : 'needs_approval',
@@ -3199,6 +3248,9 @@ export class AgentRuntime {
       const reason = unseenUrl
         ? 'The agent wants to open a web address it wrote itself — not one from your messages or from a page it read. ' +
           'Opening it sends the whole address to that site, so check it holds nothing you would not share with them.'
+        : otherGroup
+          ? `The agent wants to read every tab in your tab group "${clip(otherGroup, 80)}", which you haven't shared with this conversation. ` +
+            'What it reads there is sent to the AI model.'
         : otherTab
           ? `The agent wants to use a tab you haven't shared with this conversation${otherTab.title ? `: "${otherTab.title}"` : ''}. ` +
             'What it reads there is sent to the AI model. Approving lets it use this tab for the rest of the conversation.'
@@ -3245,7 +3297,9 @@ export class AgentRuntime {
       // it so a page that navigates away while the card is open can't inherit it.
       const approvedScript =
         name === 'run_javascript' && approvalId !== null ? { origin: approvalContext?.script?.origin } : undefined;
-      const result = await this.dispatchTool(name, args, signal, { approvedScript });
+      // Same for a page-registered (WebMCP) tool: the approval names a site.
+      const approvedOrigin = name === 'call_webmcp_tool' && approvalId !== null ? target?.origin : undefined;
+      const result = await this.dispatchTool(name, args, signal, { approvedScript, approvedOrigin });
       if (stopped()) return stoppedResult();
       if (URL_HARVEST_TOOLS.has(name)) this.urlLedger().addFromToolResult(result);
       if (name === 'search_web') this.urlLedger().noteModelQuery(String(args.query ?? ''));
@@ -3353,6 +3407,14 @@ export class AgentRuntime {
     return { tabId, title: tab.title, url: tab.url };
   }
 
+  /** True when `name` names a tab group other than the one this conversation owns. */
+  private isOtherTabGroup(name: unknown): boolean {
+    if (name === undefined || name === null) return false;
+    const wanted = String(name).trim().toLowerCase();
+    if (!wanted) return false;
+    return wanted !== (this.groupName ?? '').trim().toLowerCase();
+  }
+
   private async resolveTarget(args: Record<string, unknown>): Promise<{ tabId?: number; origin?: string } | undefined> {
     const tabId = Number(args.tabId);
     if (!Number.isFinite(tabId)) return undefined;
@@ -3387,8 +3449,10 @@ export class AgentRuntime {
     name: string,
     args: Record<string, unknown>,
     signal?: AbortSignal,
-    opts: { approvedScript?: { origin?: string } } = {},
+    opts: { approvedScript?: { origin?: string }; approvedOrigin?: string } = {},
   ): Promise<string> {
+    const badUrl = invalidUrlArgument(name, args);
+    if (badUrl) return badUrl;
     const tabId = Number(args.tabId);
     switch (name) {
       case 'list_tabs':
@@ -3679,7 +3743,7 @@ export class AgentRuntime {
       case 'call_webmcp_tool': {
         const tabId = args.tabId !== undefined ? Number(args.tabId) : (await browser.getActiveTab()).tabId;
         const toolArgs = (args.arguments ?? {}) as Record<string, unknown>;
-        return browser.callWebmcpTool(tabId, String(args.name), toolArgs);
+        return browser.callWebmcpTool(tabId, String(args.name), toolArgs, opts.approvedOrigin);
       }
       case 'sharepoint_search': {
         const settings = await getSettings();
@@ -4730,9 +4794,22 @@ export class AgentRuntime {
       case 'request_web_fallback':
         return `Allow external web sources for this repository-grounded request: ${String(args.reason ?? '').slice(0, 240)}`;
       case 'draft_email':
-        return `Create an Outlook draft to ${stringArray(args.to).join(', ')} with subject "${String(args.subject ?? '').slice(0, 120)}". This will not send the email.`;
+        return [
+          `Create an Outlook draft (not sent). To: ${stringArray(args.to).join(', ') || '(none)'}`,
+          ...(stringArray(args.cc).length ? [`Cc: ${stringArray(args.cc).join(', ')}`] : []),
+          ...(stringArray(args.bcc).length ? [`Bcc: ${stringArray(args.bcc).join(', ')}`] : []),
+          `Subject: ${clip(String(args.subject ?? ''), 200)}`,
+          '',
+          clip(String(args.body ?? ''), 4000),
+        ].join('\n');
       case 'schedule_task':
-        return `Schedule "${String(args.title ?? '').slice(0, 120)}" to run ${args.runAt ? `at ${args.runAt}` : `on ${JSON.stringify(args.recurrence ?? {})}`}.`;
+        // The stored instruction later runs unattended as if the user typed it,
+        // so the user must see all of it, not just the title.
+        return (
+          `Schedule "${String(args.title ?? '').slice(0, 120)}" to run ${
+            args.runInMinutes !== undefined ? `in ${String(args.runInMinutes)} minute(s)` : args.runAt ? `at ${String(args.runAt)}` : `on ${JSON.stringify(args.recurrence ?? {})}`
+          }.\nIt will run this instruction without you watching:\n${clip(String(args.prompt ?? ''), 4000)}`
+        );
       case 'cancel_scheduled_task':
         return `Cancel scheduled task ${String(args.id ?? '')}.`;
       default:
@@ -4744,7 +4821,7 @@ export class AgentRuntime {
     const activity: ToolActivity = {
       id: `act-${++this.activityCounter}`,
       tool,
-      argsSummary: JSON.stringify(args).slice(0, 200),
+      argsSummary: JSON.stringify(redactArgs(args)).slice(0, 200),
       status: 'running',
       timestamp: new Date().toISOString(),
     };

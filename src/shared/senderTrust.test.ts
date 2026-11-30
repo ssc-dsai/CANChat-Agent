@@ -100,7 +100,7 @@ describe('authorizeRuntimeMessage gating table', () => {
   });
 
   it('allows only the content-script allowlist from content scripts', () => {
-    expect([...CONTENT_SCRIPT_MESSAGE_TYPES]).toEqual(['learn_record_event']);
+    expect([...CONTENT_SCRIPT_MESSAGE_TYPES]).toEqual(['learn_record_event', 'learn_get_state']);
     const ok = authorizeRuntimeMessage('learn_record_event', contentScript, ext);
     expect(ok).toEqual({ ok: true, kind: 'content_script' });
     for (const type of privileged) {

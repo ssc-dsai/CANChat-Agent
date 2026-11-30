@@ -34,9 +34,13 @@ export function stripHtml(html: string): string {
 
 /** First matching `Label: value` line (EN + FR labels), searched case-insensitively. */
 function headerValue(text: string, labels: string[]): string | undefined {
+  // Bounded input and no \s around the label: \s also matches newlines, which
+  // made this quadratic on text with many blank lines (a paste could hang the
+  // panel). Headers sit at the top, so the first 100 KB is plenty.
+  const head = text.length > 100_000 ? text.slice(0, 100_000) : text;
   for (const label of labels) {
-    const re = new RegExp(`^\\s*${label}\\s*:\\s*(.+)$`, 'im');
-    const m = text.match(re);
+    const re = new RegExp(`^[ \\t]*${label}[ \\t]*:[ \\t]*(.+)$`, 'im');
+    const m = head.match(re);
     if (m && m[1].trim()) return m[1].trim();
   }
   return undefined;

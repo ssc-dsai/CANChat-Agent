@@ -492,6 +492,7 @@ async function decryptIndexEntry(e: ConversationSummary): Promise<ConversationSu
 }
 
 async function writeConversationBody(record: StoredConversation): Promise<void> {
+  if ((await getVaultState()) === 'locked') return; // never downgrade ciphertext to plaintext
   const value = (await isVaultUnlocked()) ? { __enc: await vaultEncrypt(JSON.stringify(record)) } : record;
   await chrome.storage.local.set({ [conversationKey(record.id)]: value });
 }
@@ -531,6 +532,10 @@ export async function saveConversation(
   record: StoredConversation,
   summary: Omit<ConversationSummary, 'id' | 'createdAt'>,
 ): Promise<void> {
+  // With the vault locked there is no key: writing now would replace the
+  // encrypted body and index strings with plaintext. Skip — the encrypted copy
+  // on disk stays as it was, and the next save after unlock catches up.
+  if ((await getVaultState()) === 'locked') return;
   await writeConversationBody(record);
 
   const index = await getConversationIndexRaw();

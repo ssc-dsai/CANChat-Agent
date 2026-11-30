@@ -1548,7 +1548,9 @@ body {
   align-items: flex-start;
   justify-content: center;
   padding: 24px 14px;
-  z-index: 10;
+  /* Above the header (20), sticky bars (40-50) and popovers (60): a modal must
+     never be clipped by the chrome it covers. */
+  z-index: 100;
 }
 
 .settings-card {
@@ -2715,4 +2717,41 @@ body {
   :where(a[href], button, [role='tab'], [tabindex]:not([tabindex='-1'])):focus-visible {
     outline-color: Highlight;
   }
+}
+
+
+/* Empty-state starter prompts: one tap fills the composer (never auto-sends). */
+.chat-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 14px auto 12px;
+  max-width: 300px;
+}
+.chat-suggestion {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.chat-suggestion:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--brand-soft);
+}
+.chat-suggestion:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Permission prompt: the narrow grant is the primary action; the broad one is
+   a quiet link so it is a deliberate choice, not a neighbouring button. */
+.prompt-broad-grant {
+  align-self: center;
+  font-size: 12px;
 }

@@ -7,8 +7,9 @@
 //   TARGET=https://YOUR-RESOURCE.openai.azure.com/openai/deployments/DEPLOY \
 //     node word-addin/proxy.mjs
 //
-// It forwards every request to TARGET (preserving the path/query) and adds
-// permissive CORS headers. Localhost-only; for development.
+// It forwards requests from the add-in's origin (ADDIN_ORIGIN, default
+// https://localhost:3000) to TARGET, preserving the path/query, and adds CORS
+// headers for that origin only. Localhost-only; for development.
 
 import { createServer } from 'node:http';
 
@@ -19,13 +20,23 @@ if (!TARGET) {
   process.exit(1);
 }
 
+// Only the add-in's own dev origin may use the proxy. A wildcard would let any
+// site open in the browser relay requests to TARGET through this machine.
+const ALLOWED_ORIGIN = process.env.ADDIN_ORIGIN ?? 'https://localhost:3000';
+const MAX_BODY_BYTES = 25 * 1024 * 1024;
 const CORS = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+  Vary: 'Origin',
   'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
   'Access-Control-Allow-Headers': 'authorization,api-key,content-type',
 };
 
 createServer(async (req, res) => {
+  if (req.headers.origin !== ALLOWED_ORIGIN) {
+    res.writeHead(403, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'Origin not allowed.' } }));
+    return;
+  }
   if (req.method === 'OPTIONS') {
     res.writeHead(204, CORS).end();
     return;
@@ -35,7 +46,16 @@ createServer(async (req, res) => {
     const headers = { ...req.headers };
     delete headers.host;
     const chunks = [];
-    for await (const c of req) chunks.push(c);
+    let size = 0;
+    for await (const c of req) {
+      size += c.length;
+      if (size > MAX_BODY_BYTES) {
+        res.writeHead(413, { ...CORS, 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'Request body too large.' } }));
+        return;
+      }
+      chunks.push(c);
+    }
     const body = chunks.length ? Buffer.concat(chunks) : undefined;
     const upstream = await fetch(url, { method: req.method, headers, body });
     const text = await upstream.text();

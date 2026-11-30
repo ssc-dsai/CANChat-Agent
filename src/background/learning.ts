@@ -1,7 +1,7 @@
 import type { Skill } from '../shared/types';
 import { bumpSkillVersion } from '../shared/skillImport';
 import { hostMatches } from '../shared/url';
-import { buildLearnPlaybook, LEARN_RECORDING_KEY, type LearnEvent, type LearnRecording, learnPageRef } from '../shared/learning';
+import { buildLearnPlaybook, LEARN_RECORDING_KEY, type LearnRecorderState, type LearnRecording, learnPageRef, sanitizeLearnEvent } from '../shared/learning';
 import { getActiveProjectId, getSkills, saveSkills } from './storage';
 import { visibleToProject } from '../shared/memoryGraph';
 
@@ -24,6 +24,25 @@ async function saveLearnRecording(recording: LearnRecording): Promise<void> {
   await chrome.storage.local.set({ [LEARN_RECORDING_KEY]: recording });
 }
 
+/** What a recorder content script on `host` is told: on/off for its own site only. */
+export async function learnRecorderState(host: string): Promise<LearnRecorderState> {
+  const recording = await getLearnRecording();
+  const active = recording.active && !!host && hostMatches(host, recording.targetHost);
+  return { active, targetHost: active ? recording.targetHost : '' };
+}
+
+// Content scripts cannot read extension storage (it is limited to trusted
+// contexts), so tell the recorders on the target site when recording toggles.
+async function notifyRecorders(state: LearnRecorderState, targetHost: string): Promise<void> {
+  const tabs = await chrome.tabs.query({}).catch(() => [] as chrome.tabs.Tab[]);
+  for (const tab of tabs) {
+    if (tab.id === undefined || !tab.url) continue;
+    const page = learnPageRef(tab.url, '');
+    if (!page || !hostMatches(page.host, targetHost)) continue;
+    chrome.tabs.sendMessage(tab.id, { type: 'learn_state', state }).catch(() => {});
+  }
+}
+
 export async function startLearnRecording(): Promise<{ ok: boolean; recording?: LearnRecording; error?: string }> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   const page = tab?.url ? learnPageRef(tab.url, tab.title ?? '') : null;
@@ -36,6 +55,7 @@ export async function startLearnRecording(): Promise<{ ok: boolean; recording?: 
     events: [],
   };
   await saveLearnRecording(recording);
+  void notifyRecorders({ active: true, targetHost: page.host }, page.host);
   return { ok: true, recording };
 }
 
@@ -43,6 +63,7 @@ export async function stopLearnRecording(): Promise<{ ok: boolean; skill?: Skill
   const recording = await getLearnRecording();
   if (!recording.active) return { ok: false, error: 'Learn mode is not active.' };
   await saveLearnRecording({ ...recording, active: false });
+  void notifyRecorders({ active: false, targetHost: '' }, recording.targetHost);
   if (recording.events.length === 0) {
     return { ok: false, error: 'No interactions were recorded.' };
   }
@@ -68,7 +89,9 @@ export async function stopLearnRecording(): Promise<{ ok: boolean; skill?: Skill
   return { ok: true, skill };
 }
 
-export async function recordLearnEvent(event: LearnEvent): Promise<void> {
+export async function recordLearnEvent(raw: unknown): Promise<void> {
+  const event = sanitizeLearnEvent(raw);
+  if (!event) return;
   const recording = await getLearnRecording();
   if (!recording.active) return;
   if (!event.page.host || !hostMatches(event.page.host, recording.targetHost)) return;

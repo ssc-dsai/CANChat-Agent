@@ -8,6 +8,7 @@
 // button. All user actions leave through the `send` prop — see Sidebar.
 // =============================================================================
 
+import { toCsv } from '../shared/textFileSafety';
 import { memo } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CapabilityRegistryEntry } from '../shared/capabilities';
@@ -24,10 +25,6 @@ import { useT, type Translator } from './i18n';
 import { Markdown } from './Markdown';
 import { CitationView } from './CitationView';
 
-function toCsv(columns: string[], rows: string[][]): string {
-  const esc = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  return [columns, ...rows].map((r) => r.map((c) => esc(c ?? '')).join(',')).join('\r\n');
-}
 
 function downloadBlob(content: string, type: string, filename: string): void {
   saveFile(new Blob([content], { type }), filename);
@@ -637,6 +634,21 @@ export const ChatPanel = memo(function ChatPanel({
         {messages.length === 0 && (
           <div class="chat-empty">
             <p>{tr('chat.empty')}</p>
+            <div class="chat-suggestions" aria-label={tr('chat.suggest.label')}>
+              {(['chat.suggest.summarize', 'chat.suggest.tabs', 'chat.suggest.find'] as const).map((k) => (
+                <button
+                  key={k}
+                  class="chat-suggestion"
+                  disabled={disabled}
+                  onClick={() => {
+                    setEditorText(tr(k));
+                    editorRef.current?.focus();
+                  }}
+                >
+                  {tr(k)}
+                </button>
+              ))}
+            </div>
             <a class="chat-empty-help" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
               {tr('chat.help')}
             </a>
@@ -658,10 +670,10 @@ export const ChatPanel = memo(function ChatPanel({
             <div>{authNotice.message}</div>
             <div class="prompt-actions">
               <button class="btn btn-primary" onClick={() => send({ type: 'resume_agent' })}>
-                Resume
+                {tr('chat.resume')}
               </button>
               <button class="btn" onClick={() => send({ type: 'stop_task' })}>
-                Stop task
+                {tr('chat.stopTask')}
               </button>
             </div>
           </div>
@@ -675,13 +687,13 @@ export const ChatPanel = memo(function ChatPanel({
                 class="btn btn-primary"
                 onClick={() => grant([permissionNotice.origin + '/*'])}
               >
-                Allow this site
-              </button>
-              <button class="btn" onClick={() => grant(['<all_urls>'])}>
-                Allow all sites
+                {tr('permission.allowSite', { site: permissionNotice.origin.replace(/^https?:\/\//, '') })}
               </button>
               <button class="btn" onClick={() => send({ type: 'stop_task' })}>
-                Stop task
+                {tr('chat.stopTask')}
+              </button>
+              <button class="link-btn prompt-broad-grant" onClick={() => grant(['<all_urls>'])}>
+                {tr('permission.allowAll')}
               </button>
             </div>
           </div>
@@ -960,18 +972,23 @@ export const ChatPanel = memo(function ChatPanel({
               {micState === 'recording' ? '● Stop' : micState === 'transcribing' ? '…' : '🎤'}
             </button>
           )}
+          {/* Run controls appear only while there is a run to control. */}
           {status === 'paused' ? (
             <button class="btn" onClick={() => send({ type: 'resume_agent' })}>
-              Resume
+              {tr('chat.resume')}
             </button>
           ) : (
-            <button class="btn" onClick={() => send({ type: 'pause_agent' })} disabled={!busy}>
-              {tr('chat.pause')}
+            busy && (
+              <button class="btn" onClick={() => send({ type: 'pause_agent' })}>
+                {tr('chat.pause')}
+              </button>
+            )
+          )}
+          {status !== 'idle' && (
+            <button class="btn" onClick={() => send({ type: 'stop_task' })}>
+              {tr('chat.stop')}
             </button>
           )}
-          <button class="btn" onClick={() => send({ type: 'stop_task' })} disabled={status === 'idle'}>
-            {tr('chat.stop')}
-          </button>
         </div>
       </div>
     </div>

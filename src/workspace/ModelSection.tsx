@@ -1,3 +1,4 @@
+import { isUnencryptedRemoteEndpoint } from '../shared/url';
 import { useEffect, useState } from 'preact/hooks';
 import type { TestConnectionResponse } from '../shared/messages';
 import { ssoConfigFromSettings } from '../shared/awsSso';
@@ -144,6 +145,9 @@ export function ModelSection() {
           />
           {isBedrock && <span class="field-note">{t('settings.bedrockEndpointNote')}</span>}
         </label>
+        {isUnencryptedRemoteEndpoint(settings.baseUrl) && (
+          <div class="banner banner-warn" role="alert">{t('settings.insecureEndpoint')}</div>
+        )}
 
         {!isSso && <label class="field">
           <span>{isBedrock ? t('settings.bedrockKey') : t('settings.apiKey')}</span>

@@ -204,6 +204,8 @@ export type RuntimeRequest =
   | { type: 'sharepoint_session'; base?: string }
   | { type: 'transcribe_audio'; audioDataUrl: string }
   | { type: 'learn_record_event'; event: import('./learning').LearnEvent }
+  // A recorder content script asking whether its own site is being recorded.
+  | { type: 'learn_get_state' }
   // Probe the signed-in environment (M365 identity, open work systems, locale) to
   // populate memory; only honored when the memory feature is enabled.
   | { type: 'probe_environment' }

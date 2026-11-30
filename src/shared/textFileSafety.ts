@@ -67,3 +67,20 @@ export function safeTextFilename(raw: string): string {
 export function mimeTypeForTextFile(filename: string): string {
   return TEXT_MIME[fileExtension(filename)] ?? 'text/plain';
 }
+
+/**
+ * One CSV cell. Spreadsheet apps run a cell starting with = + - @ (or a tab /
+ * carriage return) as a formula, which can call out to the network or launch
+ * programs. Cell text here comes from the model and the pages it read, so such
+ * cells get a leading apostrophe and are shown as text. Plain numbers
+ * (including negatives) are left alone.
+ */
+export function csvCell(value: string): string {
+  const risky = /^[=+\-@\t\r]/.test(value) && !/^[+-]?\d[\d,]*(\.\d+)?%?$/.test(value);
+  const v = risky ? `'${value}` : value;
+  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}
+
+export function toCsv(columns: string[], rows: string[][]): string {
+  return [columns, ...rows].map((r) => r.map((c) => csvCell(c ?? '')).join(',')).join('\r\n');
+}

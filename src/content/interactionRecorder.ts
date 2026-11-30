@@ -1,5 +1,5 @@
 import type { PointerTarget } from '../shared/types';
-import { LEARN_RECORDING_KEY, learnPageRef, type LearnEvent, type LearnRecording } from '../shared/learning';
+import { learnPageRef, type LearnEvent, type LearnRecorderState } from '../shared/learning';
 import { hostMatches } from '../shared/url';
 
 declare global {
@@ -69,13 +69,31 @@ function buildTarget(el: Element): PointerTarget {
   };
 }
 
+// Typed values are recorded only when the field is clearly not sensitive.
+// Anything that looks like a credential, payment detail, one-time code or
+// government identifier is redacted — by input type, by the autocomplete hint,
+// and by name/id/placeholder/label — for inputs, textareas and selects alike.
+const SENSITIVE_NAME =
+  /pass(word|code|phrase)?|pwd|secret|token|api[-_ ]?key|otp|one[-_ ]?time|2fa|mfa|verif|pin\b|cvc|cvv|card|iban|account[-_ ]?n|routing|ssn|sin\b|social|tax|licen[cs]e|passport|security[-_ ]?(code|answer)/i;
+const SENSITIVE_AUTOCOMPLETE = /password|one-time-code|cc-|webauthn/i;
+
+const passwordFields = new WeakSet<Element>();
+
 function sanitizeValue(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): string | undefined {
-  if (el instanceof HTMLInputElement && (el.type === 'password' || /password|secret|token|api[-_ ]?key/i.test(`${el.name} ${el.id} ${el.placeholder}`))) {
-    return '[redacted]';
-  }
+  const hints = `${el.name} ${el.id} ${el.getAttribute('placeholder') ?? ''} ${el.getAttribute('aria-label') ?? ''}`;
+  const autocomplete = el.getAttribute('autocomplete') ?? '';
+  const sensitive =
+    (el instanceof HTMLInputElement && (el.type === 'password' || el.type === 'hidden')) ||
+    SENSITIVE_NAME.test(hints) ||
+    SENSITIVE_AUTOCOMPLETE.test(autocomplete) ||
+    // A "show password" toggle flips type=password to text; remember the field.
+    passwordFields.has(el);
+  if (sensitive) return '[redacted]';
   const value = 'value' in el ? String(el.value ?? '') : '';
   const trimmed = value.replace(/\s+/g, ' ').trim();
   if (!trimmed) return undefined;
+  // Long digit runs are card numbers, codes or IDs far more often than not.
+  if (/\d[\d -]{5,}\d/.test(trimmed) && trimmed.replace(/\D/g, '').length >= 6) return '[redacted]';
   return trimmed.length > 120 ? `${trimmed.slice(0, 117)}...` : trimmed;
 }
 
@@ -104,15 +122,19 @@ async function emit(state: RecorderState, event: Omit<LearnEvent, 'page' | 'time
   }
 }
 
+function applyState(state: RecorderState, next: unknown): void {
+  const n = next as Partial<LearnRecorderState> | undefined;
+  state.active = n?.active === true;
+  state.targetHost = typeof n?.targetHost === 'string' ? n.targetHost : '';
+}
+
+// Extension storage is closed to content scripts, so the service worker is
+// asked whether this page's site is being recorded.
 async function syncState(state: RecorderState): Promise<void> {
   try {
-    const result = await chrome.storage.local.get(LEARN_RECORDING_KEY);
-    const recording = result[LEARN_RECORDING_KEY] as LearnRecording | undefined;
-    state.active = Boolean(recording?.active);
-    state.targetHost = recording?.targetHost ?? '';
+    applyState(state, await chrome.runtime.sendMessage({ type: 'learn_get_state' }));
   } catch {
-    state.active = false;
-    state.targetHost = '';
+    applyState(state, undefined);
   }
 }
 
@@ -123,26 +145,35 @@ function install(): void {
   const state: RecorderState = { active: false, targetHost: '' };
   void syncState(state);
 
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !(LEARN_RECORDING_KEY in changes)) return;
-    const next = changes[LEARN_RECORDING_KEY].newValue as LearnRecording | undefined;
-    state.active = Boolean(next?.active);
-    state.targetHost = next?.targetHost ?? '';
+  // The service worker announces start/stop (chrome.tabs.sendMessage, which
+  // only extension contexts can call).
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (sender.id !== chrome.runtime.id || message?.type !== 'learn_state') return;
+    applyState(state, message.state);
   });
 
+  document.addEventListener('focusin', (e) => {
+    if (e.target instanceof HTMLInputElement && e.target.type === 'password') passwordFields.add(e.target);
+  }, true);
+
+  // Only real user input is recorded: script-dispatched events (isTrusted
+  // false) would let the page write its own steps into the playbook.
   document.addEventListener('click', (e) => {
+    if (!e.isTrusted) return;
     const el = closestInteractive(e.target);
     if (!el) return;
     void emit(state, { kind: 'click', target: buildTarget(el) });
   }, true);
 
   document.addEventListener('submit', (e) => {
+    if (!e.isTrusted) return;
     const el = e.target instanceof HTMLFormElement ? e.target : e.target instanceof Element ? e.target.closest('form') : null;
     if (!el) return;
     void emit(state, { kind: 'submit', target: buildTarget(el) });
   }, true);
 
   document.addEventListener('change', (e) => {
+    if (!e.isTrusted) return;
     const el = e.target;
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return;
     const tracked = closestInteractive(el) ?? el;
@@ -151,7 +182,7 @@ function install(): void {
   }, true);
 
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
+    if (!e.isTrusted || e.key !== 'Enter') return;
     const el = e.target;
     if (!(el instanceof Element)) return;
     const tracked = closestInteractive(el);

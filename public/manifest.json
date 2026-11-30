@@ -16,7 +16,6 @@
     "tabGroups",
     "unlimitedStorage",
     "downloads",
-    "cookies",
     "alarms",
     "identity",
     "notifications"
@@ -51,7 +50,7 @@
     "default_path": "sidebar.html"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; form-action 'none'"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'none'; base-uri 'none'; img-src 'self' data: blob:; media-src 'self' data: blob:; form-action 'none'"
   },
   "icons": {
     "16": "icons/icon16.png",
@@ -67,11 +66,5 @@
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
-  },
-  "web_accessible_resources": [
-    {
-      "resources": ["models/*", "litert/*"],
-      "matches": ["<all_urls>"]
-    }
-  ]
+  }
 }

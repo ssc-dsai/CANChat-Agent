@@ -141,6 +141,14 @@ export function Workspace() {
       case 'image':
         return focusedImage ? <ImageViewer imageUrl={focusedImage} /> : <div class="ws-placeholder">No image to view.</div>;
       default:
+        if (!latestExport && !focusedImage && !focusedFileArtifact) {
+          return (
+            <div class="ws-chat-empty">
+              <strong>{t('workspace.chat.emptyTitle')}</strong>
+              <p>{t('workspace.chat.empty')}</p>
+            </div>
+          );
+        }
         return (
           <div class="ws-detail-panes">
             {latestExport && (
@@ -166,38 +174,73 @@ export function Workspace() {
     }
   };
 
+  const navBtn = (v: WorkspaceView, label: string) => (
+    <button
+      class={`ws-nav-btn ${view === v ? 'is-active' : ''}`}
+      aria-current={view === v ? 'page' : undefined}
+      onClick={() => setView(v)}
+    >
+      {label}
+    </button>
+  );
+  // Approvals and sign-in prompts are answered in the side panel (it shows the
+  // full action); here we only make sure the user knows one is waiting.
+  const attention =
+    status === 'awaiting_approval' ? t('workspace.attention.approval')
+    : status === 'auth_required' ? t('workspace.attention.auth')
+    : null;
+  const openSidePanel = () => {
+    chrome.windows.getCurrent((w) => {
+      if (w.id !== undefined) void chrome.sidePanel.open({ windowId: w.id }).catch(() => {});
+    });
+  };
+
   return (
     <div class="ws-root">
       <header class="ws-header glass-surface">
         <span class="ws-title">CANChat Agent</span>
-        <nav class="ws-nav">
-          <button class={`ws-nav-btn ${view === 'chat' ? 'is-active' : ''}`} onClick={() => setView('chat')}>{t('workspace.nav.chat')}</button>
-          <button class={`ws-nav-btn ${view === 'projects' ? 'is-active' : ''}`} onClick={() => setView('projects')}>{t('workspace.nav.projects')}</button>
-          <button class={`ws-nav-btn ${view === 'memory' ? 'is-active' : ''}`} onClick={() => setView('memory')}>{t('workspace.nav.memory')}</button>
-          <button class={`ws-nav-btn ${view === 'automations' ? 'is-active' : ''}`} onClick={() => setView('automations')}>{t('workspace.nav.automations')}</button>
-          <button class={`ws-nav-btn ${view === 'jobs' ? 'is-active' : ''}`} onClick={() => setView('jobs')}>Jobs</button>
-          <button class={`ws-nav-btn ${view === 'products' ? 'is-active' : ''}`} onClick={() => setView('products')}>{t('workspace.nav.products')}</button>
-          <button class={`ws-nav-btn ${view === 'audit' ? 'is-active' : ''}`} onClick={() => setView('audit')}>Audit</button>
-          <button class={`ws-nav-btn ${view === 'skills' ? 'is-active' : ''}`} onClick={() => setView('skills')}>{t('workspace.nav.skills')}</button>
-          <button class={`ws-nav-btn ${view === 'tools' ? 'is-active' : ''}`} onClick={() => setView('tools')}>{t('workspace.nav.tools')}</button>
-          <button class={`ws-nav-btn ${view === 'models' ? 'is-active' : ''}`} onClick={() => setView('models')}>{t('workspace.nav.models')}</button>
-          {displayExport && <button class={`ws-nav-btn ${view === 'data' ? 'is-active' : ''}`} onClick={() => setView('data')}>{t('workspace.nav.data')}{exports.length > 1 ? ` (${exports.length})` : ''}</button>}
-          {focusedImage && <button class={`ws-nav-btn ${view === 'image' ? 'is-active' : ''}`} onClick={() => setView('image')}>{t('workspace.nav.image')}</button>}
-          <button class={`ws-nav-btn ${view === 'settings' ? 'is-active' : ''}`} onClick={() => setView('settings')}>{t('workspace.nav.settings')}</button>
+        <nav class="ws-nav" aria-label="CANChat Agent">
+          <div class="ws-nav-group" role="group" aria-label={t('workspace.nav.group.work')}>
+            {navBtn('chat', t('workspace.nav.chat'))}
+            {navBtn('projects', t('workspace.nav.projects'))}
+            {navBtn('products', t('workspace.nav.products'))}
+            {displayExport && navBtn('data', `${t('workspace.nav.data')}${exports.length > 1 ? ` (${exports.length})` : ''}`)}
+            {focusedImage && navBtn('image', t('workspace.nav.image'))}
+          </div>
+          <div class="ws-nav-group" role="group" aria-label={t('workspace.nav.group.agent')}>
+            {navBtn('memory', t('workspace.nav.memory'))}
+            {navBtn('skills', t('workspace.nav.skills'))}
+            {navBtn('tools', t('workspace.nav.tools'))}
+            {navBtn('automations', t('workspace.nav.automations'))}
+            {navBtn('jobs', t('workspace.nav.jobs'))}
+          </div>
+          <div class="ws-nav-group" role="group" aria-label={t('workspace.nav.group.admin')}>
+            {navBtn('models', t('workspace.nav.models'))}
+            {navBtn('audit', t('workspace.nav.audit'))}
+            {navBtn('settings', t('workspace.nav.settings'))}
+          </div>
         </nav>
-        <span class={`ws-status ws-status-${status}`}>
+        <span class={`ws-status ws-status-${status}`} role="status">
           <span class="ws-dot" />
-          {status}
+          {t(`status.${status}`)}
         </span>
       </header>
+      {attention && (
+        <div class="ws-attention" role="alert">
+          <span>{attention}</span>
+          <button class="ws-btn ws-btn-primary" onClick={openSidePanel}>{t('workspace.attention.open')}</button>
+        </div>
+      )}
       <div class="ws-body">
         {/* The sidebar is chat context for every view and isn't useful on dedicated pages. */}
         {view !== 'data' && view !== 'image' && (
           <aside class="ws-sidebar">
             <div class="ws-message-list">
+              {messages.length === 0 && <p class="ws-message-empty">{t('workspace.chat.noMessages')}</p>}
               {messages.map((m, i) => (
                 <div key={i} class={`ws-msg ws-msg-${m.role}`}>
-                  {m.text && <p>{m.text.slice(0, 200)}</p>}
+                  <span class="ws-msg-role">{t(`workspace.role.${m.role === 'user' ? 'user' : m.role === 'assistant' ? 'assistant' : 'notice'}`)}</span>
+                  {m.text && <p>{m.text.length > 200 ? `${m.text.slice(0, 200)}…` : m.text}</p>}
                   {m.dataExport && <span class="ws-tag">Table: {m.dataExport.title}</span>}
                   {m.fileArtifact && <span class="ws-tag">File: {m.fileArtifact.filename}</span>}
                   {m.images && <span class="ws-tag">{m.images.length} image(s)</span>}
@@ -216,7 +259,8 @@ export function Workspace() {
               <textarea
                 class="ws-composer-input"
                 value={input}
-                placeholder={busy ? 'Working…' : 'Message the agent…'}
+                aria-label={t('workspace.composer.placeholder')}
+                placeholder={busy ? t('workspace.composer.working') : t('workspace.composer.placeholder')}
                 disabled={!port}
                 onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
                 onKeyDown={(e) => {
@@ -226,7 +270,7 @@ export function Workspace() {
                   }
                 }}
               />
-              <button class="ws-btn ws-btn-primary" disabled={!input.trim() || busy || !port} onClick={send}>Send</button>
+              <button class="ws-btn ws-btn-primary" disabled={!input.trim() || busy || !port} onClick={send}>{t('chat.send')}</button>
             </div>
           </aside>
         )}

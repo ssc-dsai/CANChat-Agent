@@ -21,7 +21,7 @@
 import type { BackgroundEvent, RepoInfo, RuntimeRequest, SidebarCommand, TestConnectionResponse } from '../shared/messages';
 import { MAIL_REPO } from '../shared/graphMail';
 import { AgentRuntime } from './agentRuntime';
-import { recordLearnEvent, startLearnRecording, stopLearnRecording } from './learning';
+import { learnRecorderState, recordLearnEvent, startLearnRecording, stopLearnRecording } from './learning';
 import { LlmError, testConnection, transcribe } from './llmProvider';
 import {
   graphGet,
@@ -174,6 +174,12 @@ async function runMemoryDecaySweep(): Promise<void> {
     // Best-effort maintenance; a failed sweep just retries on the next alarm.
   }
 }
+
+// Extension storage holds settings, credentials, skills and conversations.
+// Content scripts run inside web pages on every site, so a compromised page
+// process could otherwise read or rewrite all of it directly, bypassing the
+// message-sender checks. Limit it to extension pages and this worker.
+void chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
 
 void syncMailAlarm();
 void syncMemoryDecayAlarm();
@@ -977,6 +983,18 @@ chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendRespo
   }
   if (request.type === 'learn_record_event') {
     recordLearnEvent(request.event).then(() => sendResponse({ ok: true }));
+    return true;
+  }
+  if (request.type === 'learn_get_state') {
+    // Answered from the sender's own URL, so a page learns only whether *it* is
+    // being recorded — never which other site is.
+    let host = '';
+    try {
+      host = new URL(sender.url ?? '').hostname;
+    } catch {
+      /* no host: reports inactive */
+    }
+    learnRecorderState(host).then(sendResponse);
     return true;
   }
   if (request.type === 'scheduled_tasks_get') {

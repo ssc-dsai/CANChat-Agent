@@ -71,7 +71,9 @@ export async function indexMailbox(
       }
     }
     onProgress?.({ ...prog });
-    url = page['@odata.nextLink'];
+    // The next page is fetched with the Graph bearer token: only follow it to Graph.
+    const next = page['@odata.nextLink'];
+    url = next && /^https:\/\/graph\.microsoft\.com\//i.test(next) ? next : undefined;
   }
 
   prog.phase = 'done';
