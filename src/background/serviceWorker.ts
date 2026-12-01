@@ -175,6 +175,47 @@ async function runMemoryDecaySweep(): Promise<void> {
   }
 }
 
+/**
+ * Approve or reject memories. Approving marks them active and — for ones that
+ * were waiting in the review queue — adds them to the search index for the
+ * first time. Rejecting deletes them; only queued memories can be rejected
+ * here, so a stray id never removes an approved one.
+ */
+async function reviewMemories(ids: string[], decision: 'approve' | 'reject'): Promise<{ ok: boolean; changed: number }> {
+  const wanted = new Set(ids);
+  const graph = await getMemoryGraph();
+  if (decision === 'reject') {
+    const drop = new Set(graph.nodes.filter((n) => wanted.has(n.id) && n.status === 'pending').map((n) => n.id));
+    if (drop.size === 0) return { ok: true, changed: 0 };
+    await saveMemoryGraph({
+      ...graph,
+      nodes: graph.nodes.filter((n) => !drop.has(n.id)),
+      edges: graph.edges.filter((e) => !drop.has(e.from) && !drop.has(e.to)),
+    });
+    return { ok: true, changed: drop.size };
+  }
+  const now = new Date().toISOString();
+  const newlyActive = graph.nodes
+    .filter((n) => wanted.has(n.id) && n.status === 'pending')
+    .map((n) => ({ ...n, status: 'active' as const, lastConfirmedAt: now, updatedAt: now }));
+  const next = {
+    ...graph,
+    nodes: graph.nodes.map((n) => (wanted.has(n.id) ? { ...n, status: 'active' as const, lastConfirmedAt: now, updatedAt: now } : n)),
+  };
+  await saveMemoryGraph(next);
+  if (newlyActive.length > 0) {
+    const settings = await getSettings();
+    if (settings) {
+      try {
+        await memoryIndexUpsert(settings, newlyActive);
+      } catch {
+        // The graph write already succeeded; the index catches up on the next rebuild.
+      }
+    }
+  }
+  return { ok: true, changed: next.nodes.filter((n) => wanted.has(n.id)).length };
+}
+
 // Extension storage holds settings, credentials, skills and conversations.
 // Content scripts run inside web pages on every site, so a compromised page
 // process could otherwise read or rewrite all of it directly, bypassing the
@@ -886,16 +927,11 @@ chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendRespo
     return true;
   }
   if (request.type === 'memory_graph_confirm') {
-    (async () => {
-      const graph = await getMemoryGraph();
-      const now = new Date().toISOString();
-      const next = {
-        ...graph,
-        nodes: graph.nodes.map((n) => (n.id === request.id ? { ...n, status: 'active' as const, lastConfirmedAt: now, updatedAt: now } : n)),
-      };
-      await saveMemoryGraph(next);
-      return { ok: true };
-    })().then(sendResponse);
+    reviewMemories([request.id], 'approve').then(sendResponse);
+    return true;
+  }
+  if (request.type === 'memory_graph_review') {
+    reviewMemories(request.ids, request.decision).then(sendResponse);
     return true;
   }
   if (request.type === 'memory_graph_update') {

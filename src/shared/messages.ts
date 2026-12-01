@@ -214,6 +214,8 @@ export type RuntimeRequest =
   | { type: 'memory_graph_get' }
   | { type: 'memory_graph_add'; text: string; source?: string }
   | { type: 'memory_graph_confirm'; id: string }
+  // Approve or reject facts waiting in the memory review queue.
+  | { type: 'memory_graph_review'; ids: string[]; decision: 'approve' | 'reject' }
   | { type: 'memory_graph_update'; id: string; text: string }
   | { type: 'memory_graph_delete'; id: string }
   // Project CRUD + the single active-project pointer. Scoping is a filter, not a

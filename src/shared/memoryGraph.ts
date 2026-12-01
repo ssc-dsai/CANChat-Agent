@@ -7,7 +7,12 @@
 import type { MemoryEntry } from './types';
 
 export type MemoryNodeKind = 'entity' | 'fact' | 'preference' | 'event';
-export type MemoryStatus = 'active' | 'stale' | 'superseded';
+/**
+ * `pending` is the review queue: a fact reflection drew from a turn that read
+ * outside content (a page, mail, a document). It is stored but never recalled,
+ * indexed, or shown to the model until the user approves it.
+ */
+export type MemoryStatus = 'active' | 'stale' | 'superseded' | 'pending';
 
 export interface MemoryProvenance {
   conversationId: string;
@@ -92,6 +97,84 @@ export const MEMORY_NODE_CAP = 500;
 export const MEMORY_EDGE_CAP = 1000;
 /** Below this effective confidence, an active node/edge is marked stale (never auto-deleted). */
 export const MEMORY_STALE_THRESHOLD = 0.35;
+
+/** Most facts that may wait for review at once; the oldest are dropped beyond this. */
+export const MEMORY_PENDING_CAP = 50;
+
+/** True when a node may be shown to the model: approved, and not replaced. */
+export function isRecallable(node: Pick<MemoryNode, 'status'>): boolean {
+  return node.status === 'active' || node.status === 'stale';
+}
+
+/**
+ * True when a reflection candidate is something the user said themselves: its
+ * evidence is quoted word for word from the user's own message, and the stored
+ * text carries no link or address (the usual payload of a planted memory).
+ * Used when a turn also read outside content, to let the user's own statements
+ * through while everything else waits for review.
+ */
+export function statedByUser(cand: Pick<ParsedMemoryCandidate, 'summary' | 'evidence'>, userText: string): boolean {
+  const flat = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
+  const evidence = flat(cand.evidence);
+  if (evidence.length < 12 || !flat(userText).includes(evidence)) return false;
+  if (cand.summary.length > 300) return false;
+  return !/(https?:\/\/|www\.|[^\s@]+@[^\s@]+\.[a-z]{2,})/i.test(cand.summary);
+}
+
+export function pendingMemoryNodes(graph: MemoryGraph): MemoryNode[] {
+  return graph.nodes.filter((n) => n.status === 'pending');
+}
+
+/**
+ * Add reflection candidates to the review queue instead of to live memory.
+ * Nothing already in the graph is changed: a candidate that repeats an approved
+ * memory or one already waiting is skipped, and the rest are appended as
+ * `pending` nodes. The queue is capped; the oldest waiting facts fall off.
+ */
+export function queueForReview(
+  graph: MemoryGraph,
+  candidates: ParsedMemoryCandidate[],
+  opts: { provenance: MemoryProvenance; projectId?: string; now: string; newId: () => string },
+): { graph: MemoryGraph; queued: MemoryNode[] } {
+  const queued: MemoryNode[] = [];
+  let nodes = graph.nodes;
+  for (const cand of candidates) {
+    const repeat = nodes.some(
+      (n) =>
+        n.status !== 'superseded' &&
+        visibleToProject(n.projectId, opts.projectId ?? null) &&
+        (n.summary.trim().toLowerCase() === cand.summary.trim().toLowerCase() || nodeSimilarity(n, cand) >= 0.8),
+    );
+    if (repeat) continue;
+    const node: MemoryNode = {
+      id: opts.newId(),
+      kind: cand.kind,
+      label: cand.label,
+      summary: cand.summary,
+      confidence: cand.confidence,
+      durability: cand.durability,
+      status: 'pending',
+      projectId: opts.projectId,
+      createdAt: opts.now,
+      updatedAt: opts.now,
+      lastConfirmedAt: opts.now,
+      provenance: [{ ...opts.provenance, excerpt: cand.evidence || cand.summary.slice(0, 200) }],
+    };
+    nodes = [...nodes, node];
+    queued.push(node);
+  }
+  const waiting = nodes.filter((n) => n.status === 'pending');
+  if (waiting.length > MEMORY_PENDING_CAP) {
+    const drop = new Set(
+      [...waiting]
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+        .slice(0, waiting.length - MEMORY_PENDING_CAP)
+        .map((n) => n.id),
+    );
+    nodes = nodes.filter((n) => !drop.has(n.id));
+  }
+  return { graph: { ...graph, nodes }, queued: queued.filter((q) => nodes.includes(q)) };
+}
 
 export function emptyMemoryGraph(): MemoryGraph {
   return { nodes: [], edges: [], version: MEMORY_GRAPH_VERSION };
@@ -306,8 +389,9 @@ export function applyDecay(graph: MemoryGraph, now: Date = new Date()): MemoryGr
 export function pruneGraph(graph: MemoryGraph): MemoryGraph {
   let nodes = graph.nodes;
   if (nodes.length > MEMORY_NODE_CAP) {
-    const superseded = nodes.filter((n) => n.status === 'superseded');
-    const keepable = nodes.filter((n) => n.status !== 'superseded');
+    // Superseded records go first, then unreviewed ones — neither is in use.
+    const superseded = nodes.filter((n) => n.status === 'superseded' || n.status === 'pending');
+    const keepable = nodes.filter((n) => n.status !== 'superseded' && n.status !== 'pending');
     const overflow = nodes.length - MEMORY_NODE_CAP;
     if (superseded.length >= overflow) {
       const drop = new Set(
@@ -361,7 +445,7 @@ export function rankCoreMemoryNodes(
   limit = 15,
   now: Date = new Date(),
 ): MemoryNode[] {
-  const active = graph.nodes.filter((n) => n.status !== 'superseded' && visibleToProject(n.projectId, activeProjectId));
+  const active = graph.nodes.filter((n) => isRecallable(n) && visibleToProject(n.projectId, activeProjectId));
   return [...active]
     .sort((a, b) => b.durability * effectiveConfidence(b, now) - a.durability * effectiveConfidence(a, now))
     .slice(0, limit);
@@ -419,7 +503,7 @@ export function renderCoreMemoryBlock(
     `Only reach for live tools when the question concerns live or time-sensitive data (calendar, mail, page contents, anything that changes) or the remembered fact could plausibly be stale. ` +
     `Memories marked (stale) may be outdated — verify before relying on them. ` +
     MEMORY_IS_DATA_RULE;
-  const active = graph.nodes.filter((n) => n.status !== 'superseded' && visibleToProject(n.projectId, activeProjectId));
+  const active = graph.nodes.filter((n) => isRecallable(n) && visibleToProject(n.projectId, activeProjectId));
   if (active.length === 0) return guidance + `\nMemory is currently empty.`;
   const ranked = rankCoreMemoryNodes(graph, activeProjectId, limit, now);
   const lines = ranked.map(memoryLine);

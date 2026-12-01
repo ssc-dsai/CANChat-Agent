@@ -151,7 +151,7 @@ test.describe('agent loop (mock LLM)', () => {
         () =>
           chrome.storage.local.get('ba_memory_graph').then(
             (r) =>
-              (r as { ba_memory_graph?: { nodes: { kind: string; summary: string; provenance: { sourceUrl?: string; sourceTitle?: string }[] }[] } })
+              (r as { ba_memory_graph?: { nodes: { kind: string; status?: string; summary: string; provenance: { sourceUrl?: string; sourceTitle?: string }[] }[] } })
                 .ba_memory_graph,
           ),
       );
@@ -162,6 +162,8 @@ test.describe('agent loop (mock LLM)', () => {
     const node = (await graph())?.nodes.find((n) => n.summary.includes('Northwest Passage'));
     expect(node?.provenance[0]?.sourceUrl).toContain(`${staticServer.url}/article.html`);
     expect(node?.provenance[0]?.sourceTitle).toBe('The Northwest Passage Reopens');
+    // It came from a page, so it waits in the review queue — not live memory.
+    expect((node as { status?: string } | undefined)?.status).toBe('pending');
   });
 
   test('a minimum-confidence setting above the candidate\'s confidence suppresses automatic saving', async ({ sidebar }) => {
