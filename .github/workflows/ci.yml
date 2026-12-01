@@ -21,6 +21,11 @@ jobs:
         env:
           ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
+      # The type-check imports the generated WASM bindings (git-ignored), so
+      # they have to exist before it runs.
+      - name: Build WASM bindings
+        run: npm run build:wasm
+
       - name: Type-check
         run: npm run typecheck
 

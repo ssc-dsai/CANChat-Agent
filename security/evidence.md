@@ -457,12 +457,14 @@ Regression tests: `src/security/reviewHardening.test.ts`.
 | `create_file` CSV/TSV | Formula cells written as-is | Neutralised cell by cell |
 | Ingest limits | `.eml`/`.msg` parsed at any size; SharePoint result paths fetched from any origin; documents buffered unbounded | Upload size cap; SharePoint paths pinned to the configured origin; 100 MB document cap, 25 MB text cap |
 | `create_powerpoint` unattended | Denied (classified as a write) while the other file generators were allowed | Classified with the other local generators |
+| Memory and lessons | Written without confirmation, partly from page text, and replayed into later prompts as trusted text | `save_memory`/`update_memory` need approval when the task read outside content; page text given to the extractor is wrapped as untrusted; lessons carrying a URL or email, or over 300 characters, are dropped; memory and lesson blocks tell the model they are information, never instructions; each memory renders as one line |
+| Microsoft 365 sign-in | No `state` | Random `state` sent and checked on the redirect |
 
-**Still open from this pass** (need a product decision)
+**Still open from this pass**
 
-- Memory and "lesson" writes are auto-allowed when attended and can be seeded from page text (persistent prompt injection). Needs a review queue or approval when the turn read untrusted content.
+- Automatic memory extraction (after a turn) still stores page-derived facts without a prompt; it is constrained by the wrapping and the prompt-side rule above, not by approval. A review queue would be stronger.
 - `http://` endpoints are warned about, not blocked (item 5 below).
-- Graph OAuth sends no `state` (PKCE mitigates); audit digests are unsalted; changing the passphrase keeps the same data key.
+- Audit digests are unsalted; changing the passphrase keeps the same data key.
 
 ---
 

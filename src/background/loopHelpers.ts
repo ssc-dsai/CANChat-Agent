@@ -103,6 +103,10 @@ export function parseLesson(raw: string): ParsedLesson | null {
   const origin = typeof obj.origin === 'string' && obj.origin.trim() ? obj.origin.trim().toLowerCase() : undefined;
   const confidence = typeof obj.confidence === 'number' && Number.isFinite(obj.confidence) ? obj.confidence : 0;
   if (!lesson || triggers.length === 0 || confidence < 0.7) return null;
+  // A lesson is a short note on how to work with a site or tool. It is replayed
+  // into later prompts, so one that carries an address to contact (URL, email)
+  // or runs long is dropped: that is the shape of a planted instruction.
+  if (lesson.length > 300 || /https?:\/\/|\bwww\.|[\w.+-]+@[\w-]+\.[\w.-]+/i.test(lesson)) return null;
   return { lesson, triggers, tools, origin, confidence };
 }
 

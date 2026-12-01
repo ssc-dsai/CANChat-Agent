@@ -74,9 +74,14 @@ export function buildTokenBody(args: {
 }
 
 /** Pull the auth code (or an error) out of the redirect URL the flow returns. */
-export function parseCodeFromRedirect(redirectUrl: string): { code?: string; error?: string } {
+export function parseCodeFromRedirect(redirectUrl: string, expectedState?: string): { code?: string; error?: string } {
   try {
     const u = new URL(redirectUrl);
+    // When a state was sent, the redirect must echo it: a code from a sign-in
+    // this extension did not start is refused.
+    if (expectedState !== undefined && u.searchParams.get('state') !== expectedState) {
+      return { error: 'The sign-in response did not match this sign-in attempt. Try again.' };
+    }
     const err = u.searchParams.get('error');
     if (err) return { error: u.searchParams.get('error_description') || err };
     const code = u.searchParams.get('code');
