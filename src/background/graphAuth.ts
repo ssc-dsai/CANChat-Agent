@@ -3,13 +3,17 @@
 // creation. Runs in the service worker: launches the interactive sign-in via
 // chrome.identity, exchanges the code for tokens, and refreshes silently.
 // Tokens live in chrome.storage.local (same trust level as the configured API
-// key). Pure URL/PKCE construction is in shared/graphAuth.ts. No client secret
-// — this is a public PKCE client.
+// key), sealed by the encryption vault when it is unlocked; while it is locked
+// a sealed record reads as "not connected". Pure URL/PKCE construction is in
+// shared/graphAuth.ts. No client secret — this is a public PKCE client.
 // =============================================================================
 
+import { randomToken } from '../shared/oauthPkce';
 import { buildAuthUrl, buildTokenBody, parseCodeFromRedirect, pkcePair, tokenEndpoint } from '../shared/graphAuth';
+import { GRAPH_TOKENS_STORAGE_KEY } from '../shared/secretFields';
+import { sealTokenRecord, unsealTokenRecord } from './secretSealing';
 
-const TOKEN_KEY = 'graphTokens';
+const TOKEN_KEY = GRAPH_TOKENS_STORAGE_KEY;
 
 interface StoredTokens {
   accessToken: string;
@@ -28,11 +32,12 @@ interface TokenResponse {
 
 async function loadTokens(): Promise<StoredTokens | null> {
   const r = await chrome.storage.local.get(TOKEN_KEY);
-  return (r[TOKEN_KEY] as StoredTokens) ?? null;
+  const stored = r[TOKEN_KEY] as StoredTokens | undefined;
+  return stored ? unsealTokenRecord('graph', stored) : null;
 }
 
 async function saveTokens(t: StoredTokens): Promise<void> {
-  await chrome.storage.local.set({ [TOKEN_KEY]: t });
+  await chrome.storage.local.set({ [TOKEN_KEY]: await sealTokenRecord('graph', t) });
 }
 
 export async function disconnectMailbox(): Promise<void> {
@@ -70,10 +75,11 @@ export async function connectMailbox(clientId: string, tenant: string): Promise<
   if (!clientId) throw new Error('Set your Azure app Client ID in Settings first.');
   if (!chrome.identity?.launchWebAuthFlow) throw new Error('chrome.identity is unavailable.');
   const { verifier, challenge } = await pkcePair();
-  const authUrl = buildAuthUrl({ tenant, clientId, redirectUri: redirectUri(), codeChallenge: challenge });
+  const state = randomToken(16);
+  const authUrl = buildAuthUrl({ tenant, clientId, redirectUri: redirectUri(), codeChallenge: challenge, state });
   const redirect = await chrome.identity.launchWebAuthFlow({ url: authUrl, interactive: true });
   if (!redirect) throw new Error('Sign-in was cancelled.');
-  const { code, error } = parseCodeFromRedirect(redirect);
+  const { code, error } = parseCodeFromRedirect(redirect, state);
   if (error || !code) throw new Error(error || 'No authorization code returned.');
   const tokens = await exchange(
     tenant,

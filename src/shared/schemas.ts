@@ -823,7 +823,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     function: {
       name: 'create_file',
       description:
-        'Generate a downloadable plain-text file such as .txt or .md. Use when the user wants a text note, markdown document, config file, or other text-based file they can save. The user gets a download card.',
+        'Generate a downloadable plain-text file such as .txt or .md. Use when the user wants a text note, markdown document, config file, or other text-based file they can save. The user gets a download card. Only plain-text data formats (.txt, .md, .csv, .tsv, .json, .yaml, .toml, .ini, .sql, .css, .log) keep their extension; any other extension, including scripts, executables and .html/.svg, gets .txt appended.',
       parameters: {
         type: 'object',
         properties: {
@@ -1105,6 +1105,10 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'create_file',
   'create_image',
   'create_word_document',
+  // Same as the other generators: a local file, no outside effect. Listed here
+  // (not as a write) so a scheduled or triggered run can produce a deck, which
+  // is saved to Products for the user to pick up.
+  'create_powerpoint',
   'read_pdf',
   'read_office_document',
   'get_video_transcript',

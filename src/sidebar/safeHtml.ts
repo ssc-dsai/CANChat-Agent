@@ -21,8 +21,8 @@ const SAFE_IMAGE_SRC = /^\s*(data:image\/|blob:)/i;
 
 const CONFIG = {
   USE_PROFILES: { html: true }, // no SVG / MathML (SVG <image>, <use> can fetch)
-  FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select', 'option', 'style', 'audio', 'video', 'source', 'track', 'picture'],
-  FORBID_ATTR: ['style', 'background', 'srcset', 'poster', 'action', 'formaction', 'ping'],
+  FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select', 'option', 'style', 'audio', 'video', 'source', 'track', 'picture', 'map', 'area'],
+  FORBID_ATTR: ['style', 'background', 'srcset', 'poster', 'action', 'formaction', 'ping', 'usemap', 'ismap'],
 };
 
 let hooksInstalled = false;
@@ -31,6 +31,13 @@ function installHooks(): void {
   if (hooksInstalled) return;
   hooksInstalled = true;
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    // Citation tokens ([[id]]) are replaced with chip markup by a string pass
+    // after sanitizing. Inside an attribute that markup would close the
+    // attribute and turn the rest of its value into live HTML, so no attribute
+    // may carry a token.
+    for (const attr of Array.from(node.attributes ?? [])) {
+      if (attr.value.includes('[[')) node.removeAttribute(attr.name);
+    }
     if (node.tagName === 'A') {
       // Links must open in a real tab, not navigate the panel.
       node.setAttribute('target', '_blank');

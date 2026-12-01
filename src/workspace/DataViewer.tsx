@@ -1,3 +1,4 @@
+import { toCsv } from '../shared/textFileSafety';
 import { useState, useMemo } from 'preact/hooks';
 import type { DataExport } from '../shared/types';
 import { saveFile } from '../sidebar/download';
@@ -8,10 +9,6 @@ interface Props {
   onSelectExport: (d: DataExport) => void;
 }
 
-function toCsv(columns: string[], rows: string[][]): string {
-  const esc = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  return [columns, ...rows].map((r) => r.map((c) => esc(c ?? '')).join(',')).join('\r\n');
-}
 
 type SortDir = 'asc' | 'desc' | null;
 

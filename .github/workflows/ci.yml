@@ -14,8 +14,17 @@ jobs:
       # Install the exact toolchain pinned in mise.toml (Node 26).
       - uses: jdx/mise-action@v2
 
+      # onnxruntime-node's install script otherwise tries to download CUDA (GPU)
+      # binaries, which CI doesn't need and whose download 404s.
       - name: Install dependencies
         run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
+      # The type-check imports the generated WASM bindings (git-ignored), so
+      # they have to exist before it runs.
+      - name: Build WASM bindings
+        run: npm run build:wasm
 
       - name: Type-check
         run: npm run typecheck

@@ -17,6 +17,7 @@
 // throwing — so the agent loop always gets a readable tool result.
 // =============================================================================
 
+import type { ElementDescription } from '../content/domExtractor';
 import type { ContentRequest } from '../shared/messages';
 import type {
   ActionResult,
@@ -538,6 +539,21 @@ export async function readAppContent(tabId: number): Promise<string> {
   return JSON.stringify(result);
 }
 
+/**
+ * Describe the element an action would touch (label, role, link/form
+ * destination) for the approval card. Best-effort: undefined when the page
+ * can't be asked.
+ */
+export async function describeElement(tabId: number, selectorOrRef: string): Promise<ElementDescription | undefined> {
+  try {
+    await ensureContentScript(tabId);
+    const d = await sendToTab<ElementDescription>(tabId, { kind: 'ba_describe', refIdOrSelector: selectorOrRef });
+    return d && typeof d === 'object' ? d : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function clickElement(tabId: number, selectorOrRef: string): Promise<ActionResult> {
   await ensureContentScript(tabId);
   return sendToTab<ActionResult>(tabId, { kind: 'ba_click', refIdOrSelector: selectorOrRef });
@@ -750,6 +766,7 @@ export async function callWebmcpTool(
   tabId: number,
   name: string,
   args: Record<string, unknown>,
+  approvedOrigin?: string,
 ): Promise<string> {
   let tab: chrome.tabs.Tab;
   try {
@@ -759,6 +776,13 @@ export async function callWebmcpTool(
   }
   if (isRestrictedUrl(tab.url ?? '')) {
     return JSON.stringify({ __error: 'Cannot run scripts on browser-internal pages.' });
+  }
+  // The user approved this tool on one site; a tab that navigated while the
+  // card was open must not run a same-named tool from a different site.
+  if (approvedOrigin !== undefined && urlOrigin(tab.url) !== approvedOrigin) {
+    return JSON.stringify({
+      __error: `The tab changed site after approval (approved ${approvedOrigin}, now ${urlOrigin(tab.url) ?? 'no origin'}). The tool was not called.`,
+    });
   }
   try {
     const injection = await chrome.scripting.executeScript({
@@ -924,7 +948,7 @@ function videoTranscriptRunner(lang: string | undefined, maxChars: number): Prom
             .split('\n')
             .filter((l) => l && !l.includes('-->') && !/^\d+$/.test(l) && l !== 'WEBVTT')
             .join(' ')
-            .replace(/<[^>]+>/g, '');
+            .replace(/<[^<>]+>/g, '');
           if (text.trim()) out.push({ t, text });
         }
         return out;
@@ -979,7 +1003,7 @@ function cleanSummary(raw: string): string {
   return raw
     .replace(/<ddd\/>/g, '…')
     .replace(/<\/?c\d+>/g, '') // keep the highlighted term text
-    .replace(/<[^>]+>/g, '')
+    .replace(/<[^<>]+>/g, '')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')

@@ -10,6 +10,7 @@
 //   reduce:   all findings → a markdown research report (productStore)
 // =============================================================================
 
+import { invalidUrlArgument, KnownUrls, URL_FETCH_TOOLS, URL_HARVEST_TOOLS } from '../shared/urlProvenance';
 import type { Settings } from '../shared/types';
 import type { FrontierItem, JobRecord } from '../shared/jobs';
 import { seedFrontier, type FrontierState } from '../shared/jobs';
@@ -54,10 +55,31 @@ function isHttp(u: string): boolean {
  * background (searchWeb/openUrl already do), tracks them, and closes them after
  * the item so tab count stays ≈ concurrency.
  */
-function makeResearchDispatch(): { dispatch: (name: string, args: Record<string, unknown>) => Promise<string>; closeTabs: () => Promise<void> } {
+function makeResearchDispatch(seedUrl?: string): {
+  dispatch: (name: string, args: Record<string, unknown>) => Promise<string>;
+  closeTabs: () => Promise<void>;
+  seen: KnownUrls;
+} {
   const opened: number[] = [];
+  // A research job runs in the background with the user's signed-in session and
+  // reads hostile pages, so it gets the same rule as the main loop: it may only
+  // fetch addresses it was given or found as links — never ones the model
+  // composed, which could carry what it has read to another site.
+  const seen = new KnownUrls();
+  if (seedUrl) seen.add(seedUrl);
   const dispatch = async (name: string, args: Record<string, unknown>): Promise<string> => {
+    const badUrl = invalidUrlArgument(name, args);
+    if (badUrl) return badUrl;
+    if (URL_FETCH_TOOLS.has(name)) {
+      const url = typeof args.url === 'string' ? args.url.trim() : '';
+      if (!url || !seen.check(url).trusted) {
+        return `Error: ${url || 'that address'} was not found on a page or search result this job read, so it may not be opened. Use a link from the results.`;
+      }
+      args = { ...args, url: seen.withoutUnseenFragment(url) };
+    }
     const result = await dispatchRaw(name, args);
+    if (URL_HARVEST_TOOLS.has(name)) seen.addFromToolResult(result);
+    if (name === 'search_web') seen.noteModelQuery(String(args.query ?? ''));
     return UNTRUSTED_OUTPUT_TOOLS.has(name) && !result.startsWith('Error') ? wrapUntrusted(name, result) : result;
   };
   const dispatchRaw = async (name: string, args: Record<string, unknown>): Promise<string> => {
@@ -100,7 +122,7 @@ function makeResearchDispatch(): { dispatch: (name: string, args: Record<string,
       }
     }
   };
-  return { dispatch, closeTabs };
+  return { dispatch, closeTabs, seen };
 }
 
 const handler: JobTypeHandler = {
@@ -124,7 +146,7 @@ const handler: JobTypeHandler = {
   },
 
   async runItem(settings: Settings, job: JobRecord, item: FrontierItem, signal: AbortSignal): Promise<JobItemOutcome> {
-    const { dispatch, closeTabs } = makeResearchDispatch();
+    const { dispatch, closeTabs, seen } = makeResearchDispatch(item.url);
     const objective = item.query
       ? `Search the web for "${item.query}" and identify the most relevant, credible source URLs for the overall research objective: "${job.objective}". Read the results page. In your JSON, set "conclusion" to a one-line note on what's available and "sources" to the specific result URLs worth reading next (up to 5, full https URLs).`
       : `Read ${item.url} and extract the facts relevant to the research objective: "${job.objective}". In your JSON, set "conclusion" to the key facts found (concise) and "sources" to ${item.url} plus up to 3 highly-relevant links worth following (full https URLs).`;
@@ -153,7 +175,10 @@ const handler: JobTypeHandler = {
     const own = item.url ? item.url.split('#')[0].replace(/\/+$/, '') : '';
     const leads = result.sources
       .filter((s) => isHttp(s) && s.split('#')[0].replace(/\/+$/, '') !== own)
-      .map((url) => ({ url }));
+      // Follow only links the job actually saw; a lead is opened later with no
+      // one watching, so it must not be an address the model wrote itself.
+      .filter((s) => seen.check(s).trusted)
+      .map((url) => ({ url: seen.withoutUnseenFragment(url) }));
     return { finding, leads };
   },
 

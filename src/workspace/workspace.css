@@ -36,8 +36,19 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-status-idle .ws-dot { background: var(--ok); }
 .ws-status-thinking .ws-dot { background: var(--accent); }
 .ws-status-acting .ws-dot { background: var(--warn); }
+.ws-status-awaiting_approval, .ws-status-auth_required { color: var(--chip-amber-fg); background: var(--chip-amber-bg); padding: 3px 10px; border-radius: 999px; font-weight: 600; }
+.ws-status-awaiting_approval .ws-dot, .ws-status-auth_required .ws-dot { background: var(--warn); }
+.ws-status-error .ws-dot { background: var(--error); }
+/* A run blocked on the user must be impossible to miss from any page. */
+.ws-attention { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--chip-amber-bg); color: var(--chip-amber-fg); border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 500; }
+.ws-attention .ws-btn { flex-shrink: 0; }
 .ws-title { font-weight: 700; font-size: 13px; letter-spacing: -0.01em; color: var(--text); white-space: nowrap; margin-right: 4px; flex-shrink: 0; }
-.ws-nav { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; }
+.ws-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; flex: 1; }
+/* Three groups (work / agent / admin) split by a hairline, so a dozen
+   destinations scan as three short lists instead of one long row. */
+.ws-nav-group { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 8px; }
+.ws-nav-group + .ws-nav-group { border-left: 1px solid var(--border); }
+.ws-nav-group:first-child { padding-left: 0; }
 .ws-nav-btn {
   padding: 5px 11px;
   border: none;
@@ -67,7 +78,12 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-msg-user { background: var(--brand-soft); }
 .ws-msg-assistant { background: var(--bg-panel); border: 1px solid var(--border); }
 .ws-msg-notice { background: var(--chip-amber-bg); color: var(--chip-amber-fg); }
-.ws-msg p { margin: 0 0 4px; }
+.ws-msg p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.ws-msg-role { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 2px; }
+.ws-message-empty { margin: 16px 8px; color: var(--text-dim); font-size: 12.5px; text-align: center; }
+.ws-chat-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; max-width: 380px; margin: 0 auto; text-align: center; color: var(--text-dim); font-size: 13px; line-height: 1.5; }
+.ws-chat-empty strong { color: var(--text); font-size: 15px; }
+.ws-chat-empty p { margin: 0; }
 .ws-tag { display: inline-block; padding: 2px 6px; border-radius: 3px; background: var(--chip-slate-bg); color: var(--chip-slate-fg); font-size: 11px; margin-top: 2px; }
 .ws-plan { border-top: 1px solid var(--border); padding: 8px; font-size: 12px; }
 .ws-plan-step { padding: 2px 0; }
@@ -485,3 +501,10 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
   letter-spacing: -0.02em;
   flex: 0 0 auto;
 }
+
+/* Settings page: fields were stacked flush against their notes and the next
+   field; give each block air and align the save row with the fields. */
+.ws-settings-page { display: flex; flex-direction: column; gap: 10px; }
+.ws-settings-page > .field { margin-top: 6px; }
+.ws-settings-page > .settings-actions { justify-content: flex-start; margin-bottom: 8px; }
+.ws-settings-page > .settings-acc { margin-top: 2px; }

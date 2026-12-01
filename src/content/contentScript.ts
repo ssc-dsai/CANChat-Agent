@@ -16,6 +16,7 @@ import {
   buildElementMap,
   clickAt,
   clickElement,
+  describeElement,
   drag,
   extractPage,
   fillInput,
@@ -87,6 +88,9 @@ declare global {
           } else {
             return false;
           }
+          break;
+        case 'ba_describe':
+          sendResponse(describeElement(request.refIdOrSelector));
           break;
         case 'ba_click':
           sendResponse(clickElement(request.refIdOrSelector));

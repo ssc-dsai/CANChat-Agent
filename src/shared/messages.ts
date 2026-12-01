@@ -109,6 +109,20 @@ export interface ApprovalContext {
     warnings: ScriptWarning[];
     scope: 'active_tab' | 'conversation_group';
   };
+  /**
+   * What "Allow for this session" would cover (policy.sessionApprovalKey): the
+   * tool on one site or one MCP server/method. Absent means the card offers no
+   * session option — the call has no scope to pin it to, or is a one-off kind.
+   */
+  sessionKey?: string;
+  /** Human label for that scope (a site or an MCP server), shown on the checkbox. */
+  sessionScope?: string;
+  /**
+   * Set when the agent wants to read a tab the user hasn't shared with it
+   * (not the active tab, not in this conversation's tab group, not in the
+   * shared tab context). Its title is shown so the user knows which one.
+   */
+  otherTab?: { title?: string; url?: string };
 }
 
 /** Events pushed from the background to every connected sidebar. */
@@ -190,6 +204,8 @@ export type RuntimeRequest =
   | { type: 'sharepoint_session'; base?: string }
   | { type: 'transcribe_audio'; audioDataUrl: string }
   | { type: 'learn_record_event'; event: import('./learning').LearnEvent }
+  // A recorder content script asking whether its own site is being recorded.
+  | { type: 'learn_get_state' }
   // Probe the signed-in environment (M365 identity, open work systems, locale) to
   // populate memory; only honored when the memory feature is enabled.
   | { type: 'probe_environment' }
@@ -614,6 +630,7 @@ export type ContentRequest =
   | { kind: 'ba_scroll_step' }
   | { kind: 'ba_element_map' }
   | { kind: 'ba_get_pointer_target' }
+  | { kind: 'ba_describe'; refIdOrSelector: string }
   | { kind: 'ba_click'; refIdOrSelector: string }
   | { kind: 'ba_fill'; refIdOrSelector: string; value: string }
   | { kind: 'ba_submit'; refIdOrSelector: string }

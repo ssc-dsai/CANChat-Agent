@@ -138,8 +138,23 @@ export function bumpSkillVersion(existing: string | undefined): string {
  * rather than erroring, so a zip that also bundles a README doesn't fail the
  * whole import. Throws only if the archive itself can't be decompressed.
  */
+const MAX_SKILL_FILE_BYTES = 1024 * 1024;
+const MAX_SKILL_ZIP_TOTAL_BYTES = 16 * 1024 * 1024;
+const MAX_SKILL_ZIP_ENTRIES = 200;
+
 export function parseSkillZip(bytes: Uint8Array): ParsedSkill[] {
-  const files = unzipSync(bytes);
+  // Only .md members are inflated, each capped, with a total budget — a small
+  // archive must not be able to expand into gigabytes and take the page down.
+  let budget = MAX_SKILL_ZIP_TOTAL_BYTES;
+  let entries = 0;
+  const files = unzipSync(bytes, {
+    filter: (file) => {
+      if (!/\.md$/i.test(file.name) || file.originalSize > MAX_SKILL_FILE_BYTES) return false;
+      if (++entries > MAX_SKILL_ZIP_ENTRIES || file.originalSize > budget) return false;
+      budget -= file.originalSize;
+      return true;
+    },
+  });
   const decoder = new TextDecoder();
   const skills: ParsedSkill[] = [];
   for (const [path, data] of Object.entries(files)) {

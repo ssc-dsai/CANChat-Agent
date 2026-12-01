@@ -54,6 +54,10 @@ export function withBedrockMantle(inner: ProtocolAdapter, protocol: ModelProtoco
       }
       const region = settings.awsRegion?.trim();
       if (!region) throw new LlmError('AWS Bedrock requires a region. Set it in Settings → Models.');
+      // The region becomes part of the host name the key is sent to.
+      if (!/^[a-z]{2}(-[a-z]+)+-\d+$/.test(region)) {
+        throw new LlmError(`"${region.slice(0, 40)}" is not an AWS region (expected a name like us-east-1). Fix it in Settings → Models.`);
+      }
       const base = (settings.baseUrl?.trim() || defaultMantleBaseUrl(region, protocol)).replace(/\/+$/, '');
 
       if (usesAwsSso(settings)) {

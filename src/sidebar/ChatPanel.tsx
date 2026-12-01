@@ -8,6 +8,8 @@
 // button. All user actions leave through the `send` prop — see Sidebar.
 // =============================================================================
 
+import { clearComposerDraft, loadComposerDraft, saveComposerDraft } from '../background/storage';
+import { toCsv } from '../shared/textFileSafety';
 import { memo } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CapabilityRegistryEntry } from '../shared/capabilities';
@@ -24,10 +26,6 @@ import { useT, type Translator } from './i18n';
 import { Markdown } from './Markdown';
 import { CitationView } from './CitationView';
 
-function toCsv(columns: string[], rows: string[][]): string {
-  const esc = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  return [columns, ...rows].map((r) => r.map((c) => esc(c ?? '')).join(',')).join('\r\n');
-}
 
 function downloadBlob(content: string, type: string, filename: string): void {
   saveFile(new Blob([content], { type }), filename);
@@ -258,6 +256,9 @@ export const ChatPanel = memo(function ChatPanel({
   const [dropItems, setDropItems] = useState<DroppedItem[] | null>(null);
   const [uploadBanner, setUploadBanner] = useState<string | null>(null);
   const [rememberSession, setRememberSession] = useState(false);
+  // Each approval card starts unticked: a tick on one card must not carry
+  // over to the next, different request.
+  useEffect(() => setRememberSession(false), [approval?.requestId]);
   const attachInputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -297,23 +298,20 @@ export const ChatPanel = memo(function ChatPanel({
     setMention(null);
     setMentionItems([]);
     // Clear persisted draft — user sent or discarded it
-    void chrome.storage.local.remove('ba_composer_draft');
+    void clearComposerDraft();
   };
   // Persist unsent composer text so it survives SW eviction / panel reload.
   const draftSaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const persistDraft = (value: string) => {
     if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
     draftSaveTimer.current = setTimeout(() => {
-      const v = value.trim();
-      if (v) void chrome.storage.local.set({ ba_composer_draft: value });
-      else void chrome.storage.local.remove('ba_composer_draft');
+      void saveComposerDraft(value);
     }, 300);
   };
 
   // Restore draft on mount (survives idle eviction).
   useEffect(() => {
-    chrome.storage.local.get('ba_composer_draft').then((r) => {
-      const d = r.ba_composer_draft as string | undefined;
+    loadComposerDraft().then((d) => {
       if (d && d.trim() && !getEditorText().trim()) setEditorText(d);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -634,6 +632,21 @@ export const ChatPanel = memo(function ChatPanel({
         {messages.length === 0 && (
           <div class="chat-empty">
             <p>{tr('chat.empty')}</p>
+            <div class="chat-suggestions" aria-label={tr('chat.suggest.label')}>
+              {(['chat.suggest.summarize', 'chat.suggest.tabs', 'chat.suggest.find'] as const).map((k) => (
+                <button
+                  key={k}
+                  class="chat-suggestion"
+                  disabled={disabled}
+                  onClick={() => {
+                    setEditorText(tr(k));
+                    editorRef.current?.focus();
+                  }}
+                >
+                  {tr(k)}
+                </button>
+              ))}
+            </div>
             <a class="chat-empty-help" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
               {tr('chat.help')}
             </a>
@@ -655,10 +668,10 @@ export const ChatPanel = memo(function ChatPanel({
             <div>{authNotice.message}</div>
             <div class="prompt-actions">
               <button class="btn btn-primary" onClick={() => send({ type: 'resume_agent' })}>
-                Resume
+                {tr('chat.resume')}
               </button>
               <button class="btn" onClick={() => send({ type: 'stop_task' })}>
-                Stop task
+                {tr('chat.stopTask')}
               </button>
             </div>
           </div>
@@ -672,13 +685,13 @@ export const ChatPanel = memo(function ChatPanel({
                 class="btn btn-primary"
                 onClick={() => grant([permissionNotice.origin + '/*'])}
               >
-                Allow this site
-              </button>
-              <button class="btn" onClick={() => grant(['<all_urls>'])}>
-                Allow all sites
+                {tr('permission.allowSite', { site: permissionNotice.origin.replace(/^https?:\/\//, '') })}
               </button>
               <button class="btn" onClick={() => send({ type: 'stop_task' })}>
-                Stop task
+                {tr('chat.stopTask')}
+              </button>
+              <button class="link-btn prompt-broad-grant" onClick={() => grant(['<all_urls>'])}>
+                {tr('permission.allowAll')}
               </button>
             </div>
           </div>
@@ -707,32 +720,52 @@ export const ChatPanel = memo(function ChatPanel({
                   {approval.approvalContext?.target?.origin && (
                     <div class="approval-site">{tr('approval.site', { site: approval.approvalContext.target.origin })}</div>
                   )}
+                  {approval.approvalContext?.otherTab && (
+                    <div class="approval-site" data-testid="approval-other-tab">
+                      {tr('approval.otherTab', {
+                        tab: approval.approvalContext.otherTab.title || approval.approvalContext.otherTab.url || '?',
+                      })}
+                    </div>
+                  )}
                   {approval.approvalContext?.destinationUrl && (
                     <>
                       <div class="script-approval-label">{tr('approval.url.label')}</div>
                       <pre class="script-approval-code" data-testid="approval-url">{approval.approvalContext.destinationUrl}</pre>
                     </>
                   )}
-                  <div class="prompt-reason">{approval.description}</div>
-                  <details class="prompt-tech">
-                    <summary>{tr('approval.tech')}</summary>
-                    <div class="prompt-detail">{approval.detail}</div>
-                  </details>
+                  {/* The concrete action comes first and in full; the model's own
+                      account of it is labelled as such, since an injected model
+                      can describe anything as harmless. */}
+                  <div class="script-approval-label">{tr('approval.action')}</div>
+                  <pre class="script-approval-code" data-testid="approval-action">{approval.detail}</pre>
+                  {approval.approvalContext?.destinationUrl || approval.approvalContext?.otherTab ? (
+                    <div class="prompt-reason">{approval.description}</div>
+                  ) : (
+                    <>
+                      <div class="script-approval-label">{tr('approval.script.reason')}</div>
+                      <div class="prompt-reason">{approval.description}</div>
+                    </>
+                  )}
                 </>
               )}
             </div>
             <div class="prompt-actions-col">
-              {/* Scripts and composed URLs are each their own decision, so don't offer it. */}
-              {!approval.approvalContext?.script && !approval.approvalContext?.destinationUrl && (
+              {/* Offered only when the runtime scoped it to one site or MCP server;
+                  scripts, composed URLs and unshared tabs are each their own decision. */}
+              {approval.approvalContext?.sessionKey && (
                 <label class="approval-remember">
                   <input type="checkbox" checked={rememberSession} onChange={() => setRememberSession(!rememberSession)} />
-                  <span>{tr('approval.allow')}</span>
+                  <span>
+                    {approval.approvalContext.sessionScope
+                      ? tr('approval.allowScoped', { scope: approval.approvalContext.sessionScope })
+                      : tr('approval.allow')}
+                  </span>
                 </label>
               )}
               <div class="prompt-btn-row">
                 <button
                   class="btn btn-primary"
-                  onClick={() => send({ type: 'approval_response', requestId: approval.requestId, approved: true, rememberForSession: rememberSession && !approval.approvalContext?.script && !approval.approvalContext?.destinationUrl })}
+                  onClick={() => send({ type: 'approval_response', requestId: approval.requestId, approved: true, rememberForSession: rememberSession && !!approval.approvalContext?.sessionKey })}
                 >
                   {tr('approval.approve')}
                 </button>
@@ -937,18 +970,23 @@ export const ChatPanel = memo(function ChatPanel({
               {micState === 'recording' ? '● Stop' : micState === 'transcribing' ? '…' : '🎤'}
             </button>
           )}
+          {/* Run controls appear only while there is a run to control. */}
           {status === 'paused' ? (
             <button class="btn" onClick={() => send({ type: 'resume_agent' })}>
-              Resume
+              {tr('chat.resume')}
             </button>
           ) : (
-            <button class="btn" onClick={() => send({ type: 'pause_agent' })} disabled={!busy}>
-              {tr('chat.pause')}
+            busy && (
+              <button class="btn" onClick={() => send({ type: 'pause_agent' })}>
+                {tr('chat.pause')}
+              </button>
+            )
+          )}
+          {status !== 'idle' && (
+            <button class="btn" onClick={() => send({ type: 'stop_task' })}>
+              {tr('chat.stop')}
             </button>
           )}
-          <button class="btn" onClick={() => send({ type: 'stop_task' })} disabled={status === 'idle'}>
-            {tr('chat.stop')}
-          </button>
         </div>
       </div>
     </div>

@@ -10,6 +10,7 @@
 // A whole-object write from a component's possibly-stale copy would silently
 // revert whatever another section saved after this one mounted.
 
+import { getSettingsForEdit, saveSettings } from '../background/storage';
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_LOCAL_EMBED_MODEL, type Settings } from '../shared/types';
 import { useT } from '../sidebar/i18n';
@@ -48,10 +49,14 @@ export function AdvancedSettingsSection() {
   const t = useT();
   const [settings, setSettings] = useState<Settings>(EMPTY);
   const [saved, setSaved] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
-    chrome.storage.local.get('ba_settings').then((r) => {
-      if (r.ba_settings) setSettings(r.ba_settings as Settings);
+    // Decrypted for editing; `locked` means the vault must be unlocked first.
+    getSettingsForEdit().then(({ settings: s, locked: l }) => {
+      setSettings(s);
+      setLocked(l);
     });
   }, []);
 
@@ -61,15 +66,26 @@ export function AdvancedSettingsSection() {
   };
 
   const save = async () => {
-    const r = await chrome.storage.local.get('ba_settings');
-    const current = (r.ba_settings as Settings | undefined) ?? EMPTY;
-    await chrome.storage.local.set({ ba_settings: { ...current, ...ownFields(settings) } });
-    setSaved(true);
+    // saveSettings seals the embedding/transcription keys when a vault is set
+    // up and refuses to write while it is locked (instead of storing plaintext).
+    try {
+      const { settings: current } = await getSettingsForEdit();
+      await saveSettings({ ...current, ...ownFields(settings) });
+      setSaveError(null);
+      setSaved(true);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : String(err));
+    }
   };
 
   return (
     <div class="ws-advanced-settings" data-testid="advanced-settings">
       <h2>{t('settings.tabAdvanced')}</h2>
+      {(locked || saveError) && (
+        <div class="banner banner-warn" role="alert">
+          {saveError ?? 'The encryption vault is locked. Unlock it above to view or change these settings.'}
+        </div>
+      )}
 
       <Group title={t('settings.groupBehavior')} desc={t('settings.groupBehaviorDesc')}>
         <Toggle

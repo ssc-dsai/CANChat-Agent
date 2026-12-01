@@ -75,9 +75,48 @@ const SENSITIVE_SETTINGS: Array<[field: string, label: string]> = [
   ['systemPrompt', 'Custom system prompt'],
   ['promptOverrides', 'Prompt overrides'],
   ['restrictBackgroundToLocal', 'Keep background work on local models'],
-  ['modelProfiles', 'Model profiles'],
-  ['roleProfiles', 'Model role assignments'],
+  ['model', 'Model'],
+  ['apiVersion', 'Azure API version'],
+  ['embedder', 'Embedder'],
+  ['awsSso', 'AWS IAM Identity Center sign-in'],
+  ['awsSsoStartUrl', 'AWS sign-in start URL'],
+  ['awsSsoRegion', 'AWS sign-in region'],
+  ['awsAccountId', 'AWS account'],
+  ['awsSsoRoleName', 'AWS role'],
 ];
+
+/** Credential-like field names: reported as "changed", never printed. */
+const SECRET_FIELD = /key|token|secret|password|credential/i;
+
+/**
+ * Field-by-field changes between two lists of named entries (model profiles),
+ * so a repointed endpoint is spelled out instead of hiding inside a truncated
+ * blob of JSON.
+ */
+function diffNamedEntries(label: string, prev: unknown, next: unknown): string[] {
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter(isPlainObject) : []);
+  const keyOf = (e: Record<string, unknown>) => String(e.id ?? e.name ?? '');
+  const before = new Map(list(prev).map((e) => [keyOf(e), e]));
+  const out: string[] = [];
+  for (const entry of list(next)) {
+    const old = before.get(keyOf(entry));
+    before.delete(keyOf(entry));
+    const name = entryName(entry);
+    for (const field of new Set([...Object.keys(entry), ...Object.keys(old ?? {})])) {
+      if (field === 'id' || field === 'name' || same(old?.[field], entry[field])) continue;
+      if (SECRET_FIELD.test(field)) continue; // stripped or sealed; comparing would only add noise
+      out.push(`${label} "${name}" ${field}: ${short(old?.[field], 120)} → ${short(entry[field], 120)}`);
+    }
+  }
+  for (const gone of before.values()) out.push(`${label} "${entryName(gone)}" removed`);
+  return out;
+}
+
+/** Number of entries in a stored list or map (memory, lessons). */
+function countOf(v: unknown): number {
+  if (Array.isArray(v)) return v.length;
+  return isPlainObject(v) ? Object.keys(v).length : 0;
+}
 
 export interface RestorePlan {
   /** What will be written to chrome.storage.local. */
@@ -144,31 +183,72 @@ export function planRestore(
     for (const [field, label] of SENSITIVE_SETTINGS) {
       if (!same(prev[field], next[field])) changes.push(`${label}: ${short(prev[field])} → ${short(next[field])}`);
     }
+    changes.push(...diffNamedEntries('Model profile', prev.modelProfiles, next.modelProfiles));
+    const prevRoles = isPlainObject(prev.roleProfiles) ? prev.roleProfiles : {};
+    const nextRoles = isPlainObject(next.roleProfiles) ? next.roleProfiles : {};
+    const profileName = (id: unknown) => {
+      const hit = (Array.isArray(next.modelProfiles) ? next.modelProfiles : []).find((p) => isPlainObject(p) && p.id === id);
+      return isPlainObject(hit) ? entryName(hit) : short(id);
+    };
+    for (const role of new Set([...Object.keys(prevRoles), ...Object.keys(nextRoles)])) {
+      if (!same(prevRoles[role], nextRoles[role])) {
+        changes.push(`Model used for "${role}": ${short(prevRoles[role])} → ${nextRoles[role] ? profileName(nextRoles[role]) : '(main model)'}`);
+      }
+    }
   }
   for (const key of ['ba_sites', 'ba_capabilities'] as const) {
     if (!Array.isArray(bulk[key])) continue;
     const prevEndpoints = new Set(
       (Array.isArray(current[key]) ? (current[key] as Array<Record<string, unknown>>) : []).flatMap(endpointsOf),
     );
+    const prevByName = new Map(
+      (Array.isArray(current[key]) ? (current[key] as Array<Record<string, unknown>>) : []).map((e) => [entryName(e), e]),
+    );
     for (const entry of bulk[key] as Array<Record<string, unknown>>) {
       for (const endpoint of endpointsOf(entry)) {
         if (!prevEndpoints.has(endpoint)) changes.push(`New site or MCP server "${entryName(entry)}": ${short(endpoint)}`);
+      }
+      // The description is read by the agent; trust level and auth method decide
+      // whether its tools need approval and how they sign in.
+      const old = prevByName.get(entryName(entry));
+      for (const [field, label] of [['description', 'description (read by the agent)'], ['trustLevel', 'trust level'], ['authMethod', 'sign-in method']] as const) {
+        if (old ? !same(old[field], entry[field]) : field !== 'description' && entry[field] !== undefined) {
+          changes.push(`Site "${entryName(entry)}" ${label}: ${short(old?.[field])} → ${short(entry[field])}`);
+        }
       }
     }
   }
   if (Array.isArray(bulk.ba_skills)) {
     const prevSkills = new Map(
-      (Array.isArray(current.ba_skills) ? (current.ba_skills as Array<Record<string, unknown>>) : []).map((s) => [
-        String(s.name ?? ''),
-        String(s.body ?? ''),
-      ]),
+      (Array.isArray(current.ba_skills) ? (current.ba_skills as Array<Record<string, unknown>>) : []).map((s) => [String(s.name ?? ''), s]),
     );
     for (const skill of bulk.ba_skills as Array<Record<string, unknown>>) {
       const name = String(skill.name ?? '');
-      if (prevSkills.get(name) !== String(skill.body ?? '')) {
-        changes.push(`${prevSkills.has(name) ? 'Changed' : 'New'} skill (its instructions are given to the agent): /${name}`);
+      const old = prevSkills.get(name);
+      if (String(old?.body ?? '') !== String(skill.body ?? '') || !old) {
+        changes.push(`${old ? 'Changed' : 'New'} skill (its instructions are given to the agent): /${name}`);
+      } else if (!same(old.description, skill.description)) {
+        // The description is shown to the model on every task.
+        changes.push(`Skill /${name} description: ${short(old.description)} → ${short(skill.description)}`);
+      }
+      // A skill bound to a site is applied automatically when that site is open.
+      if (!same(old?.origin, skill.origin) && (old || skill.origin)) {
+        changes.push(`Skill /${name} applies automatically on: ${short(old?.origin)} → ${short(skill.origin)}`);
       }
     }
+  }
+  // Memory and lessons are placed in the agent's instructions in later tasks.
+  for (const [key, label] of [['ba_memory', 'Memory entries'], ['ba_lessons', 'Learned lessons']] as const) {
+    if (key in bulk && !same(current[key], bulk[key])) {
+      changes.push(`${label} (given to the agent in later tasks): ${countOf(current[key])} now, replaced by ${countOf(bulk[key])} from the backup`);
+    }
+  }
+  if (isPlainObject(bulk.ba_memory_graph) && !same(current.ba_memory_graph, bulk.ba_memory_graph)) {
+    const nodes = (g: unknown) => (isPlainObject(g) && Array.isArray(g.nodes) ? g.nodes.length : 0);
+    changes.push(`Memory graph (given to the agent in later tasks): ${nodes(current.ba_memory_graph)} facts now, replaced by ${nodes(bulk.ba_memory_graph)} from the backup`);
+  }
+  if ('ba_memory_enabled' in bulk && !same(current.ba_memory_enabled ?? false, bulk.ba_memory_enabled)) {
+    changes.push(`Memory: turned ${bulk.ba_memory_enabled ? 'on' : 'off'}`);
   }
   return { bulk, ignoredKeys, invalidKeys, changes };
 }

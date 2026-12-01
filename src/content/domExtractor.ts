@@ -324,6 +324,38 @@ function resolveElement(refIdOrSelector: string): Element | null {
   }
 }
 
+/** What an element is, in the page's own words — for the approval card. */
+export interface ElementDescription {
+  found: boolean;
+  tag?: string;
+  role?: string;
+  name?: string;
+  /** Where a link goes or a form posts to, when the element has one. */
+  destination?: string;
+  /** Field type for inputs (password, email…). */
+  inputType?: string;
+}
+
+export function describeElement(refIdOrSelector: string): ElementDescription {
+  const el = resolveElement(refIdOrSelector);
+  if (!el) return { found: false };
+  const one = (v: string | null | undefined, max: number) => (v ?? '').replace(/\s+/g, ' ').trim().slice(0, max) || undefined;
+  const link = el.closest('a[href]');
+  const form = el instanceof HTMLFormElement ? el : el.closest('form');
+  const submits =
+    el instanceof HTMLFormElement ||
+    (el instanceof HTMLButtonElement && el.type === 'submit') ||
+    (el instanceof HTMLInputElement && (el.type === 'submit' || el.type === 'image'));
+  return {
+    found: true,
+    tag: el.tagName.toLowerCase(),
+    role: one(effectiveRole(el), 30),
+    name: one(computeName(el), 120) ?? one(el.textContent, 120),
+    destination: link instanceof HTMLAnchorElement ? one(link.href, 300) : submits && form ? one(form.action, 300) : undefined,
+    inputType: el instanceof HTMLInputElement ? el.type : undefined,
+  };
+}
+
 // --- realistic synthetic interaction ----------------------------------------
 
 function centerOf(el: Element): { x: number; y: number } {

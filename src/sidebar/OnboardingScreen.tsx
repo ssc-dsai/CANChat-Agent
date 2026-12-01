@@ -3,9 +3,11 @@
 // (endpoint, key, model), with Test connection, and an "Advanced setup" escape
 // hatch to the full Settings overlay. Once saved, the app proceeds.
 
+import { sealSecretsAtRest } from '../background/storage';
 import { useState } from 'preact/hooks';
 import type { TestConnectionResponse } from '../shared/messages';
 import type { Settings } from '../shared/types';
+import { isUnencryptedRemoteEndpoint } from '../shared/url';
 import { useT } from './i18n';
 import { useModalFocus } from './useModalFocus';
 
@@ -51,6 +53,7 @@ export function OnboardingScreen({ onClose, onOpenAdvanced }: Props) {
 
   const save = async () => {
     await chrome.storage.local.set({ ba_settings: settings() });
+    await sealSecretsAtRest().catch(() => {}); // encrypt the new key if a vault is unlocked
     onClose(true);
   };
 
@@ -80,6 +83,10 @@ export function OnboardingScreen({ onClose, onOpenAdvanced }: Props) {
             onInput={(e) => setBaseUrl((e.target as HTMLInputElement).value)}
           />
         </label>
+
+        {isUnencryptedRemoteEndpoint(baseUrl) && (
+          <div class="banner banner-warn" role="alert">{t('settings.insecureEndpoint')}</div>
+        )}
 
         <label class="field">
           <span>{t('settings.apiKey')}</span>

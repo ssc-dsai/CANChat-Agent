@@ -30,9 +30,10 @@ const SUPPORTED_EXT = new Set(['pdf', 'docx', 'pptx', 'xlsx', 'txt', 'md', 'mark
 const PAGE_SIZE = 50;
 const MAX_FILES = 1000;
 const TEXT_MAX_CHARS = 5_000_000;
+const MAX_TEXT_FILE_BYTES = 25 * 1024 * 1024;
 
 function cleanSummary(raw: string): string {
-  return raw.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  return raw.replace(/<[^<>]+>/g, '').replace(/\s+/g, ' ').trim();
 }
 
 function fileName(url: string): string {
@@ -96,6 +97,9 @@ async function enumerateFiles(base: string, libraryUrl: string, onProgress?: (p:
       const fileUrl = c.Path;
       const ext = (c.FileExtension || extOf(fileUrl)).toLowerCase();
       if (!fileUrl || !SUPPORTED_EXT.has(ext)) continue;
+      // Files are fetched with the user's SharePoint session; a search result
+      // must not be able to point that fetch at another site.
+      if (!sameOrigin(fileUrl, base)) continue;
       const mtime = c.LastModifiedTime ? Date.parse(c.LastModifiedTime) : undefined;
       files.push({
         title: cleanSummary(c.Title || fileName(fileUrl)),
@@ -112,9 +116,21 @@ async function enumerateFiles(base: string, libraryUrl: string, onProgress?: (p:
   return files;
 }
 
+function sameOrigin(url: string, base: string): boolean {
+  try {
+    return new URL(url).origin === new URL(base).origin;
+  } catch {
+    return false;
+  }
+}
+
 async function fetchTextFile(url: string): Promise<string> {
   const res = await fetch(url, { credentials: 'include' });
   if (!res.ok) throw new Error(`Could not fetch text file (HTTP ${res.status}).`);
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_TEXT_FILE_BYTES) {
+    throw new Error('Text file is too large to index.');
+  }
   const text = await res.text();
   return text.length > TEXT_MAX_CHARS ? text.slice(0, TEXT_MAX_CHARS).trim() : text.trim();
 }

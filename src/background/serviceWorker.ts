@@ -21,7 +21,7 @@
 import type { BackgroundEvent, RepoInfo, RuntimeRequest, SidebarCommand, TestConnectionResponse } from '../shared/messages';
 import { MAIL_REPO } from '../shared/graphMail';
 import { AgentRuntime } from './agentRuntime';
-import { recordLearnEvent, startLearnRecording, stopLearnRecording } from './learning';
+import { learnRecorderState, recordLearnEvent, startLearnRecording, stopLearnRecording } from './learning';
 import { LlmError, testConnection, transcribe } from './llmProvider';
 import {
   graphGet,
@@ -101,9 +101,14 @@ import {
 import { probeEnvironment } from './envProbe';
 import { applyDecay, MEMORY_NODE_CAP, pruneGraph } from '../shared/memoryGraph';
 import { memoryIndexRemove, memoryIndexUpsert } from './memoryIndex';
-import { getVaultState, vaultDecrypt, vaultEncrypt } from './vault';
+import { getVaultState, noteVaultUserActivity, registerVaultAutoLock, setVaultActivityPolicy, vaultDecrypt, vaultEncrypt } from './vault';
 import { withSwKeepalive } from './swKeepalive';
 import { isTrustedExtensionSender } from '../shared/messageValidation';
+import { authorizePort, authorizeRuntimeMessage, senderHostMatches, type ExtensionIdentity } from '../shared/senderTrust';
+
+function extensionIdentity(): ExtensionIdentity {
+  return { id: chrome.runtime.id, root: chrome.runtime.getURL('') };
+}
 
 // ----- Mailbox auto-refresh (chrome.alarms, opt-in) -----
 //
@@ -170,6 +175,12 @@ async function runMemoryDecaySweep(): Promise<void> {
   }
 }
 
+// Extension storage holds settings, credentials, skills and conversations.
+// Content scripts run inside web pages on every site, so a compromised page
+// process could otherwise read or rewrite all of it directly, bypassing the
+// message-sender checks. Limit it to extension pages and this worker.
+void chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
+
 void syncMailAlarm();
 void syncMemoryDecayAlarm();
 void reconcileScheduledAlarms();
@@ -180,6 +191,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.ba_settings) void syncMailAlarm();
   if (changes.ba_memory_enabled) void syncMemoryDecayAlarm();
 });
+
+// Lock the vault after its idle timeout even while nothing reads it.
+// Registered synchronously at top level so the alarm wakes the worker.
+registerVaultAutoLock();
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === MAILBOX_ALARM) void runAutoMailboxRefresh();
@@ -297,6 +312,10 @@ const runtime = new AgentRuntime(broadcast);
 // The service worker may have just been revived after eviction. Restore the
 // in-flight checkpoint (if a task was cut off) or the last idle conversation
 // so the panel doesn't appear to have "switched to a new chat".
+// Only an agent run the user is attending keeps the vault's idle clock going;
+// scheduled jobs, triggers and mail refreshes do not.
+setVaultActivityPolicy(() => runtime.isAttendedRunActive());
+
 const runtimeReady: Promise<void> = runtime.recoverInFlight().catch(() => {});
 // Also fan the restored state to any ports that connect after the promise
 void runtimeReady.then(() => {
@@ -307,7 +326,18 @@ void runtimeReady.then(() => {
 // runtime has finished restoring (so a reconnect after eviction repaints the
 // transcript instead of an empty pane), then translate commands.
 chrome.runtime.onConnect.addListener((port) => {
+  // Only extension pages (side panel, workspace tab) may hold the sidebar port:
+  // it can drive the agent, answer approvals and read the full transcript.
+  // Content scripts open no ports.
   if (port.name !== 'sidebar') return;
+  if (!authorizePort(port.name, port.sender, extensionIdentity())) {
+    try {
+      port.disconnect();
+    } catch {
+      // Already gone.
+    }
+    return;
+  }
   ports.add(port);
   void runtimeReady.then(() => {
     try {
@@ -318,6 +348,8 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 
   port.onMessage.addListener((command: SidebarCommand) => {
+    // Anything but the keepalive ping is the user doing something in the panel.
+    if (command.type !== 'ping') void noteVaultUserActivity();
     switch (command.type) {
       case 'user_message':
         void runtime.handleUserMessage(command.text, command.mentions);
@@ -421,6 +453,21 @@ chrome.runtime.onConnect.addListener((port) => {
 chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendResponse) => {
   if (!request || typeof request !== 'object' || typeof request.type !== 'string') {
     sendResponse({ ok: false, error: 'Invalid extension request.' });
+    return false;
+  }
+  // Sender gate: everything except the content-script allowlist
+  // (CONTENT_SCRIPT_MESSAGE_TYPES) must come from one of our extension pages.
+  const auth = authorizeRuntimeMessage(request.type, sender, extensionIdentity());
+  if (!auth.ok) {
+    sendResponse({ ok: false, error: auth.error });
+    return false;
+  }
+  if (
+    auth.kind === 'content_script' &&
+    request.type === 'learn_record_event' &&
+    !senderHostMatches(sender, request.event?.page?.host ?? '')
+  ) {
+    sendResponse({ ok: false, error: 'Learn event page does not match the sending tab.' });
     return false;
   }
   const isProviderRequest = request.type.startsWith('provider_');
@@ -942,6 +989,18 @@ chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendRespo
   }
   if (request.type === 'learn_record_event') {
     recordLearnEvent(request.event).then(() => sendResponse({ ok: true }));
+    return true;
+  }
+  if (request.type === 'learn_get_state') {
+    // Answered from the sender's own URL, so a page learns only whether *it* is
+    // being recorded — never which other site is.
+    let host = '';
+    try {
+      host = new URL(sender.url ?? '').hostname;
+    } catch {
+      /* no host: reports inactive */
+    }
+    learnRecorderState(host).then(sendResponse);
     return true;
   }
   if (request.type === 'scheduled_tasks_get') {

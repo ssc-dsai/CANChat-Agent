@@ -157,3 +157,20 @@ export function hostMatches(tabHost: string, origin: string): boolean {
   if (!a || !b) return false;
   return a === b || a.endsWith('.' + b);
 }
+
+/**
+ * True for an http:// endpoint on another machine: the API key and every
+ * prompt would cross the network unencrypted. Loopback (a model running on
+ * this computer) is fine.
+ */
+export function isUnencryptedRemoteEndpoint(raw: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'http:') return false;
+  const host = u.hostname.toLowerCase();
+  return !(host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || /^127(\.\d{1,3}){3}$/.test(host));
+}
