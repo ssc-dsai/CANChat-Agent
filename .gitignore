@@ -22,3 +22,6 @@ playwright/.cache/
 atlassian-mcp-skill.json
 atlassian-mcp-skill.md
 .opencode/
+
+# graphify knowledge-graph output
+graphify-out/
