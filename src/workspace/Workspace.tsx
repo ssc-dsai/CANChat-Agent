@@ -39,6 +39,21 @@ export function Workspace() {
   const [focusedImage, setFocusedImage] = useState<string | null>(null);
   const [focusedFileArtifact, setFocusedFileArtifact] = useState<FileArtifact | null>(null);
   const [port, setPort] = useState<chrome.runtime.Port | null>(null);
+  const [memoryToReview, setMemoryToReview] = useState(0);
+
+  // Facts waiting in the memory review queue, shown as a count on the nav.
+  useEffect(() => {
+    const count = (graph: unknown) => {
+      const nodes = (graph as { nodes?: Array<{ status?: string }> } | undefined)?.nodes;
+      setMemoryToReview(Array.isArray(nodes) ? nodes.filter((n) => n?.status === 'pending').length : 0);
+    };
+    void chrome.storage.local.get('ba_memory_graph').then((r) => count(r.ba_memory_graph));
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === 'local' && changes.ba_memory_graph) count(changes.ba_memory_graph.newValue);
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+    return () => chrome.storage.onChanged.removeListener(onChanged);
+  }, []);
   const [input, setInput] = useState('');
 
   useEffect(() => {
@@ -208,7 +223,7 @@ export function Workspace() {
             {focusedImage && navBtn('image', t('workspace.nav.image'))}
           </div>
           <div class="ws-nav-group" role="group" aria-label={t('workspace.nav.group.agent')}>
-            {navBtn('memory', t('workspace.nav.memory'))}
+            {navBtn('memory', memoryToReview > 0 ? `${t('workspace.nav.memory')} (${memoryToReview})` : t('workspace.nav.memory'))}
             {navBtn('skills', t('workspace.nav.skills'))}
             {navBtn('tools', t('workspace.nav.tools'))}
             {navBtn('automations', t('workspace.nav.automations'))}

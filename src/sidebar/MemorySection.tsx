@@ -6,13 +6,17 @@ export function MemorySection() {
   const [enabled, setEnabled] = useState(false);
   const [minConfidence, setMinConfidence] = useState(0);
   const [count, setCount] = useState(0);
+  const [toReview, setToReview] = useState(0);
   const [probing, setProbing] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const loadCount = () =>
     chrome.storage.local.get('ba_memory_graph').then((r) => {
-      const graph = r.ba_memory_graph as { nodes?: unknown[] } | undefined;
-      setCount(Array.isArray(graph?.nodes) ? graph!.nodes!.length : 0);
+      const graph = r.ba_memory_graph as { nodes?: Array<{ status?: string }> } | undefined;
+      const nodes = Array.isArray(graph?.nodes) ? graph!.nodes! : [];
+      const waiting = nodes.filter((n) => n?.status === 'pending').length;
+      setCount(nodes.length - waiting);
+      setToReview(waiting);
     });
 
   useEffect(() => {
@@ -101,12 +105,16 @@ export function MemorySection() {
         </div>
       )}
 
+      {toReview > 0 && (
+        <div class="banner banner-warn">{t('memory.toReview').replace('{n}', String(toReview))}</div>
+      )}
+
       <div class="context-actions">
         <button
           class="btn btn-small"
           onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('workspace.html#memory') })}
         >
-          {t('memory.manage')}
+          {toReview > 0 ? t('memory.review') : t('memory.manage')}
         </button>
         {enabled && (
           <button

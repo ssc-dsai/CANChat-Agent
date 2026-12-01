@@ -89,6 +89,9 @@ import {
   type MemoryNode,
   type MemoryNodeKind,
   type ParsedMemoryCandidate,
+  isRecallable,
+  queueForReview,
+  statedByUser,
 } from '../shared/memoryGraph';
 import { askYesNo, isDecisionModelConfigured } from './decisionModel';
 import { memoryIndexRemove, memoryIndexSearch, memoryIndexUpsert, rebuildMemoryIndex } from './memoryIndex';
@@ -1671,14 +1674,45 @@ export class AgentRuntime {
       const candidates = filterByMinConfidence(parseReflection(typeof reply.content === 'string' ? reply.content : ''), minConfidence);
       if (candidates.length === 0) return;
 
-      let graph = this.memoryGraph;
+      // Reload: the user may have approved, rejected or deleted memories in the
+      // workspace since this conversation loaded its copy.
+      let graph = await getMemoryGraph();
+      if (this.taskEpoch !== epoch) return;
       const now = new Date().toISOString();
       const conversationId = this.currentConversationId ?? '';
       const toUpsert: MemoryNode[] = [];
       const toRemoveFromIndex: string[] = [];
       const newId = () => `mem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-      for (const cand of candidates) {
+      // A turn that read outside content can carry planted text. Only what the
+      // user said themselves goes straight to memory; everything else waits for
+      // the user's review, and never merges into or replaces an existing memory.
+      const needsReview: boolean = pageSource !== null || this.taskReadUntrustedContent();
+      const direct = needsReview ? candidates.filter((c) => statedByUser(c, this.lastUserText)) : candidates;
+      const held = needsReview ? candidates.filter((c) => !direct.includes(c)) : [];
+      let queuedCount = 0;
+      if (held.length > 0) {
+        const result = queueForReview(graph, held, {
+          provenance: {
+            conversationId,
+            excerpt: '',
+            at: now,
+            ...(pageSource ? { sourceUrl: pageSource.url, sourceTitle: pageSource.title } : {}),
+          },
+          projectId: this.activeProjectId ?? undefined,
+          now,
+          newId,
+        });
+        graph = result.graph;
+        queuedCount = result.queued.length;
+        if (queuedCount > 0) {
+          this.memoryGraph = graph;
+          await saveMemoryGraph(graph);
+        }
+      }
+      if (direct.length === 0 && queuedCount === 0) return;
+
+      for (const cand of direct) {
         if (this.taskEpoch !== epoch) return; // aborted mid-reflection (new task started)
         const prov = {
           conversationId,
@@ -3982,6 +4016,8 @@ export class AgentRuntime {
       case 'record_finding':
         return this.recordFinding(String(args.text));
       case 'save_memory': {
+        // Pick up approvals, rejections and deletions made in the workspace.
+        this.memoryGraph = await getMemoryGraph();
         if (this.memoryGraph.nodes.length >= MEMORY_NODE_CAP) {
           return `Error: memory is full (${MEMORY_NODE_CAP} entries). Consolidate or delete entries before saving more.`;
         }
@@ -4688,7 +4724,7 @@ export class AgentRuntime {
     const seen = new Set<string>();
     for (const hit of hits) {
       const node = byId.get(hit.nodeId);
-      if (!node || node.status === 'superseded' || coreIds.has(node.id) || seen.has(node.id)) continue;
+      if (!node || !isRecallable(node) || coreIds.has(node.id) || seen.has(node.id)) continue;
       if (!visibleToProject(node.projectId, this.activeProjectId)) continue;
       found.push(node);
       seen.add(node.id);
@@ -4700,7 +4736,7 @@ export class AgentRuntime {
       const neighborId = frontier.has(edge.from) ? edge.to : frontier.has(edge.to) ? edge.from : null;
       if (!neighborId || coreIds.has(neighborId) || seen.has(neighborId)) continue;
       const neighbor = byId.get(neighborId);
-      if (!neighbor || neighbor.status === 'superseded') continue;
+      if (!neighbor || !isRecallable(neighbor)) continue;
       if (!visibleToProject(neighbor.projectId, this.activeProjectId)) continue;
       found.push(neighbor);
       seen.add(neighborId);
@@ -4721,7 +4757,7 @@ export class AgentRuntime {
       await memoryIndexUpsert(settings, nodes);
     } catch {
       try {
-        await rebuildMemoryIndex(settings, this.memoryGraph.nodes);
+        await rebuildMemoryIndex(settings, this.memoryGraph.nodes.filter(isRecallable));
       } catch {
         // Index unavailable (offscreen/embedder down) — the graph is still saved.
       }

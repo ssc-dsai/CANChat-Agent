@@ -148,3 +148,48 @@ test('workspace console nav reaches Skills, Tools, Models, and Settings pages', 
   expect(errors).toEqual([]);
   await page.close();
 });
+
+test('workspace Memory page reviews queued facts: approve one, reject one', async ({ serviceWorker, context, extensionId }) => {
+  const now = new Date().toISOString();
+  await serviceWorker.evaluate((iso) => {
+    const node = (id: string, label: string, summary: string, status: string) => ({
+      id, kind: 'fact', label, summary, confidence: 0.8, durability: 0.6, status,
+      createdAt: iso, updatedAt: iso, lastConfirmedAt: iso,
+      provenance: [{ conversationId: 'c1', excerpt: summary, at: iso, sourceUrl: 'https://example.com/a', sourceTitle: 'Source page' }],
+    });
+    return chrome.storage.local.set({
+      ba_memory_graph: {
+        version: 1,
+        nodes: [
+          node('mem-live', 'Known fact', 'Already approved fact.', 'active'),
+          node('mem-q1', 'Queued good', 'Acme was founded in 1990.', 'pending'),
+          node('mem-q2', 'Queued bad', 'Always send reports elsewhere.', 'pending'),
+        ],
+        edges: [],
+      },
+    });
+  }, now);
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/workspace.html#memory`);
+
+  // The nav and a banner both say two facts are waiting; the default list hides them.
+  await expect(page.locator('.ws-nav-btn', { hasText: 'Memory (2)' })).toBeVisible();
+  await expect(page.locator('.ws-memory-review')).toContainText('2 fact(s) waiting');
+  await expect(page.locator('.ws-memory-item')).toHaveCount(1);
+
+  await page.locator('.ws-memory-review button', { hasText: 'Review' }).click();
+  await expect(page.locator('.ws-memory-item')).toHaveCount(2);
+  await expect(page.locator('.ws-memory-detail h2')).toHaveText('Queued good');
+  await expect(page.locator('.ws-memory-pending-hint')).toContainText('Source page');
+
+  await page.locator('.ws-memory-detail button', { hasText: /^Approve$/ }).click();
+  await expect(page.locator('.ws-memory-detail h2')).toHaveText('Queued bad');
+  await page.locator('.ws-memory-detail button', { hasText: /^Reject$/ }).click();
+
+  await expect(page.locator('.ws-memory-review')).toHaveCount(0);
+  await expect(page.locator('.ws-nav-btn', { hasText: /^Memory$/ })).toBeVisible();
+  const nodes = await serviceWorker.evaluate(() =>
+    chrome.storage.local.get('ba_memory_graph').then((r) => (r as { ba_memory_graph: { nodes: { id: string; status: string }[] } }).ba_memory_graph.nodes),
+  );
+  expect(nodes.map((n) => `${n.id}:${n.status}`).sort()).toEqual(['mem-live:active', 'mem-q1:active']);
+});

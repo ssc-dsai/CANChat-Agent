@@ -462,7 +462,7 @@ Regression tests: `src/security/reviewHardening.test.ts`.
 
 **Still open from this pass**
 
-- Automatic memory extraction (after a turn) still stores page-derived facts without a prompt; it is constrained by the wrapping and the prompt-side rule above, not by approval. A review queue would be stronger.
+- Fixed 2026-12-01 — memory review queue. When a turn read outside content, automatically extracted facts are stored as `pending` and are not recalled, indexed or shown to the model until approved on the Memory page (`queueForReview`, `isRecallable` in `src/shared/memoryGraph.ts`; `reviewMemories` in `src/background/serviceWorker.ts`). Queued facts never merge into or replace an existing memory. Exception: a fact whose evidence is quoted word for word from the user's own message, and whose text has no link or address, is saved directly (`statedByUser`). Residual: a page that steers the extractor could quote the user as evidence for a link-free false fact; the memory-is-data prompt rule is the remaining control there.
 - `http://` endpoints are warned about, not blocked (item 5 below).
 - Audit digests are unsalted; changing the passphrase keeps the same data key.
 
