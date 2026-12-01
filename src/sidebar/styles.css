@@ -2755,3 +2755,15 @@ body {
   align-self: center;
   font-size: 12px;
 }
+
+/* Narrow side panel: the brand must never truncate, and fonts differ by
+   platform (Linux renders wider than macOS). Below 380px the New Chat button
+   drops its text and keeps the icon; its aria-label and tooltip still name it. */
+@media (max-width: 380px) {
+  .new-chat-btn span {
+    display: none;
+  }
+  .new-chat-btn {
+    padding: 6px 9px;
+  }
+}
