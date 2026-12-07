@@ -1,7 +1,7 @@
 // Hybrid retrieval: fuse the dense semantic ranking (vectorSearch.scoreVectors)
 // with the lexical BM25 ranking (keywordSearch.bm25Rank) using Reciprocal Rank
-// Fusion. Pure functions, no chrome.* / OPFS / DOM — shared by the offscreen
-// repo store and the Word add-in.
+// Fusion. Pure functions, no chrome.* / OPFS / DOM — used by the offscreen
+// repo store.
 //
 // RRF combines lists by *rank*, not raw score, so it sidesteps the fact that
 // cosine dot-products and BM25 scores live on entirely different scales — no

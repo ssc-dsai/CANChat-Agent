@@ -94,7 +94,7 @@ test.describe('walkthrough', () => {
     // The gear opens the workspace Settings tab (the sidebar overlay is gone).
     const [ws] = await Promise.all([
       context.waitForEvent('page'),
-      sidebar.locator('.header-controls .icon-btn').last().click(), // Settings gear
+      sidebar.getByRole('button', { name: 'Settings', exact: true }).click(), // Settings gear
     ]);
     expect(ws.url()).toContain('workspace.html#settings');
     await ws.setViewportSize({ width: 1280, height: 900 });

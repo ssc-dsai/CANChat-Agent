@@ -9,10 +9,6 @@ You bring your own model: any OpenAI-compatible endpoint works, from OpenAI's AP
   <sub><em>Ask about the page you're on and get an answer right in the side panel — with a Copy button and source citations.</em></sub>
 </p>
 
-> **Companion Word add-in:** a Microsoft Word task-pane add-in can reuse your model, skills, and
-> knowledge bases *inside Word* by importing a backup. See **[word-addin/](word-addin/)** for what it
-> does and how to install it.
-
 **🎬 Demo video:** a narrated five-minute tour of every feature —
 [English](docs/demo/canagent-demo.mp4) · [Français](docs/demo/canagent-demo-fr.mp4)
 (timecoded scripts: [EN](docs/demo/SCRIPT.md) · [FR](docs/demo/SCRIPT-fr.md)).
@@ -54,7 +50,7 @@ If a question refers to "the page" or "this article" without saying which, the a
 
 **Video transcripts.** Instead of trying to watch or listen, the agent reads a video's **existing captions** with `get_video_transcript` — YouTube's caption track, or any page that exposes a WebVTT subtitle track — so you can summarize, search, or ask about a video instantly. (Not every video has captions.)
 
-**Voice prompts.** A **🎤 mic button** in the composer lets you dictate. Audio is transcribed by a speech-to-text model on *your* configured endpoint (`/audio/transcriptions`) — set a transcription model in Settings to enable it. The first use opens a one-time page to grant the microphone (Chrome can't prompt for it inside the side panel).
+**Voice prompts.** A **microphone button** in the composer lets you dictate. Audio is transcribed by a speech-to-text model on *your* configured endpoint (`/audio/transcriptions`) — set a transcription model in Settings to enable it. The first use opens a one-time page to grant the microphone (Chrome can't prompt for it inside the side panel).
 
 **MCP & WebMCP — calling tools.** A known-site entry can be an **MCP server** (HTTP): the agent lists its methods (`list_mcp_tools`) and calls the right one (`call_mcp_tool`). Separately, a web page can expose its **own in-page tools** via the WebMCP `navigator.modelContext` proposal; the agent discovers them with `list_webmcp_tools` and invokes them with `call_webmcp_tool`. Outward calls are approval-gated.
 
@@ -144,37 +140,39 @@ billed API key; SuperGrok OAuth is not documented for third-party clients. See
 
 ### 4.1 Header
 
-**CANChat Agent · status pill · A− 100% A+ · 🕘 · ⬇ · ✎ · ⚙**
+**CANChat Agent · status · History · New chat · Knowledge bases · Settings · More (⋯)**
 
 The status pill is color-coded: neutral **Idle**, purple **Thinking…/Using browser…**, amber **Paused / Waiting for approval / Login required**, red **Error**. At rest it shows as a quiet dot + label; the filled pill (with a gentle pulse) appears only while the agent is working or needs you.
 
-- **🕘 History** — open the saved-conversation list (search, sort, labels).
-- **✎ New Chat** — start a fresh conversation. This stops any running task and clears the chat view, but the previous conversation is **kept in History** (it is not deleted), so you can reopen it later. Starting fresh also keeps the agent's context (and your token spend) from growing with every exchange.
+- **History** (clock icon) — open the saved-conversation list (search, sort, labels).
+- **New chat** (pencil icon) — start a fresh conversation. This stops any running task and clears the chat view, but the previous conversation is **kept in History** (it is not deleted), so you can reopen it later. Starting fresh also keeps the agent's context (and your token spend) from growing with every exchange.
+- **Knowledge bases** (book icon) — opens the full-tab knowledge-base page, where you browse, add to, export and delete your on-device knowledge bases.
+- **⚙ Settings** — opens the full-tab **Workspace**, where all configuration lives: Models (connection + advanced), Skills, Tools, Memory, Projects, Audit, and Settings (language, playbook library, Backup & Restore). Its nav also links to Knowledge bases.
 - **⋯ More** — the overflow menu holding the less-frequent actions:
   - **A− / A+** — adjust the panel's text size (scales the whole sidebar); click the percentage to reset to 100%. The choice persists across sessions.
   - **Save conversation** — download the current conversation as an HTML file.
   - **Undo last exchange** — remove the last question/answer pair and put your message back in the composer to edit.
   - **Learn mode** — start/stop a recorder that captures interactions on the current site, shows a live intent preview on Alt+hover, and saves a reusable playbook when you stop it.
-- **⚙ Settings** — opens the full-tab **Workspace**, where all configuration lives: Models (connection + advanced), Skills, Knowledge bases, Tools, Memory, Automations, Products, Projects, and Settings (language, playbook library, Backup & Restore).
 
 <p align="center">
   <img src="docs/usability/screenshots/06-history.png" alt="Conversation history overlay with search, sort, and colored labels" width="400"><br>
   <sub><em>History: every conversation is saved automatically, with search, newest/oldest sort, and colored labels for filtering.</em></sub>
 </p>
 
-### 4.2 Tab context panel
+### 4.2 Knowledge-base bar
 
-The row of buttons under the header controls what page content is handed to the agent *up front* (the agent reads the active tab by default, and can fetch any tab itself mid-task with its tools):
+The single row under the header saves what you're looking at into an on-device knowledge base (see §4⅞, *Local repositories*):
 
-- **Screenshot** — captures the **visible part of the current tab as an image** and attaches it to your next message. This is the tool for content that text extraction can't see: PowerBI reports, canvas-rendered dashboards and spreadsheets, Figma, embedded PDFs, charts. The image appears in the thread immediately (with a pending chip above the input — ✕ discards it) and is sent with whatever you ask next. **Requires a vision-capable model** (e.g. GPT-4o-class, llava/qwen-vl locally). Captures only the visible viewport.
-- **Capture full page** — like Screenshot, but captures the **whole page** by scrolling top to bottom and taking a series of overlapping screenshots, all attached to your next message (the vision model "reads" them). Use it for long or opaque pages where a single viewport isn't enough. Also available to the agent as the `capture_full_page` tool (it'll reach for it when a page's content is invisible to the text tools). **Vision-model required, and token-heavy** (many images) — it's the last-resort escalation. It stops at the bottom (or when scrolling stops changing the view) and caps at ~20 frames. Caveat: it scrolls the window or the largest inner scroll region, so apps that scroll a custom canvas (e.g. Excel Online's grid) may not page past the first view.
-- **Refresh** — re-extracts whatever is currently in context.
+- **Knowledge base field** — pick an existing knowledge base from the dropdown or type a new name. It remembers the last one you saved to, so the next save is one click.
+- **+ Page** — saves the current tab's text into that knowledge base.
+- **+ Tab group** — saves every page in this conversation's tab group at once.
+- **+ Files** — pick files from your computer to add; the uploader opens above the composer. You can also drag files (or paste an email) anywhere onto the panel.
 
-Each tab in context is listed with a status dot — green (readable), amber (login required), red (blocked or unreadable, e.g. `chrome://` pages) — and a **stale** tag once a snapshot is older than 5 minutes. Stale context isn't deleted; the agent is told it may be out of date and re-fetches when freshness matters.
+Once the agent has read pages, they are listed under the bar as **Pages the agent has read**, each with a status dot — green (readable), amber (login required), red (blocked or unreadable, e.g. `chrome://` pages) — and a **stale** tag once a snapshot is older than 5 minutes. Stale context isn't deleted; the agent is told it may be out of date and re-fetches when freshness matters. **Refresh** re-extracts everything in that list.
 
 ### 4.3 Plan panel
 
-On a multi-step task a **Plan** panel appears between the tab buttons and the chat, listing the agent's steps with live status (○ pending, » in progress, ✓ done, – skipped) and a done/total count. It's the agent's own plan, updated as it works — a window into what it's doing and how far along it is. Simple one-shot tasks don't show a plan.
+On a multi-step task a **Plan** panel appears between the knowledge-base bar and the chat, listing the agent's steps with live status (○ pending, » in progress, ✓ done, – skipped) and a done/total count. It's the agent's own plan, updated as it works — a window into what it's doing and how far along it is. Simple one-shot tasks don't show a plan.
 
 <p align="center">
   <img src="docs/user-guide/screenshots/04-agent-plan.png" alt="Plan panel listing the agent's steps above the chat, with a save-as-skill chip" width="400"><br>
@@ -185,8 +183,11 @@ On a multi-step task a **Plan** panel appears between the tab buttons and the ch
 
 - Assistant answers render full **markdown** — headings, lists, tables, code, links (links open in a new tab).
 - Answers that drew on web pages end with a **Source tabs** block — smaller bold text under a divider, each source a numbered clickable link with its full URL.
-- Every assistant message has a **⧉ Copy** button that copies the raw markdown.
-- **Send / Pause / Stop** — Pause halts the loop between steps; Stop aborts the task, including any in-flight model request.
+- Every assistant message has a **Copy** button that copies the raw markdown.
+- The **composer** is one box: the message field on top and its actions underneath. **Send** sits at the right; while the agent is working it is replaced by **Pause** and **Stop** — Pause halts the loop between steps; Stop aborts the task, including any in-flight model request.
+- **Screenshot** (camera icon, bottom-left of the composer) — captures the **visible part of the current tab as an image** and attaches it to your next message. This is the tool for content that text extraction can't see: PowerBI reports, canvas-rendered dashboards and spreadsheets, Figma, embedded PDFs, charts. A pending chip appears above the composer (✕ discards it) and the image is sent with whatever you ask next. **Requires a vision-capable model** (e.g. GPT-4o-class, llava/qwen-vl locally).
+- **Capture full page** (page icon, next to Screenshot) — like Screenshot, but captures the **whole page** by scrolling top to bottom and taking a series of overlapping screenshots. Use it for long or opaque pages where a single viewport isn't enough. Also available to the agent as the `capture_full_page` tool. **Vision-model required, and token-heavy** (many images) — it's the last-resort escalation. It stops at the bottom (or when scrolling stops changing the view) and caps at ~20 frames. Caveat: it scrolls the window or the largest inner scroll region, so apps that scroll a custom canvas (e.g. Excel Online's grid) may not page past the first view.
+- Skills you have pinned as buttons appear as chips above the composer.
 - Typing `/` shows your matching **skill** names as clickable chips (see [§6](#6-skills--reusable-procedures)).
 - Typing `@` opens a **bookmark picker** — it matches your browser bookmarks by name (arrow keys or click to choose); selecting one inserts that bookmark's URL into the message at the cursor, rendered in **bold**. Works mid-sentence (`summarize @docs`). A bookmark mention is treated as an **explicit target**: the agent opens and reads *that exact page* rather than web-searching for it.
 - Typing `#` opens a **repository picker** — it lists your on-device repositories (with doc/chunk counts); selecting one inserts the repo name into the message in **bold** (e.g. `what does #Research say about auth`). A repo mention is treated as an explicit target too: the agent runs `search_repo` against *that exact repository*. (Mentions are carried as structured data alongside the message, so the intent survives even though the bold styling doesn't.)
@@ -274,7 +275,7 @@ Honest limits: it only sees what *you* can see (it's your session); SharePoint S
 
 For pages that live in no searchable system — articles, references, anything you capture ad hoc — the agent can build **named repositories stored entirely on your device** (in the browser's OPFS) and answer questions from them. This is real retrieval-augmented generation: each captured page is chunked, embedded, and stored as a quantized vector; a query embeds and retrieves the most relevant passages, which the model answers from with citations.
 
-- **Capture** — "add this page to my Research repo" (`add_to_repo`) stores the active tab; `scope: group` stores every page in the conversation's tab group at once. There are also **+ Tab** / **+ Group** buttons in the tab-context bar; the repo box is a **dropdown of your existing repositories that also accepts a new typed name**. **PDFs are extracted with pdf.js** (clean, selectable text — same engine as `read_pdf`), with line/paragraph structure preserved, before the DOM is tried; if a page yields no text at all, capture falls back to **OCR** (the full-page screenshot is transcribed by the vision model). Ingestion reads the **entire PDF** (the `read_pdf` tool, by contrast, returns up to ~60k characters to the model's context and flags when it truncates). **Office files** (`.docx`/`.pptx`/`.xlsx`) ingest the same way — their text is extracted (whole document) before the DOM is tried, so you can capture a Word/PowerPoint/Excel file into a repo and search it.
+- **Capture** — "add this page to my Research repo" (`add_to_repo`) stores the active tab; `scope: group` stores every page in the conversation's tab group at once. There are also **+ Page** / **+ Tab group** / **+ Files** buttons in the knowledge-base bar under the header; the knowledge-base field is a **dropdown of your existing repositories that also accepts a new typed name**. **PDFs are extracted with pdf.js** (clean, selectable text — same engine as `read_pdf`), with line/paragraph structure preserved, before the DOM is tried; if a page yields no text at all, capture falls back to **OCR** (the full-page screenshot is transcribed by the vision model). Ingestion reads the **entire PDF** (the `read_pdf` tool, by contrast, returns up to ~60k characters to the model's context and flags when it truncates). **Office files** (`.docx`/`.pptx`/`.xlsx`) ingest the same way — their text is extracted (whole document) before the DOM is tried, so you can capture a Word/PowerPoint/Excel file into a repo and search it.
 - **No silent duplicates** — re-adding a page already in the repo (matched by URL, ignoring `?query`/`#hash`) **prompts you to replace** the existing copy. Decline and the original is kept untouched; for a group add where several pages already exist, you get a **single combined prompt** (replace all / keep all).
 - **Ask** — "what does my Research repo say about X?" (`search_repo`) embeds the question, finds the closest passages, and the agent answers citing each page's name and URL.
 - **Manage** — `list_repos`, and a **Repositories** section in Settings to see doc/chunk counts, **expand a repo to delete individual documents**, or delete the whole repo.
@@ -307,7 +308,7 @@ An agent that doesn't know where your data lives wastes its steps on generic web
 
 This is what makes **multi-step tasks** practical. "Check whether any bug filed this week is mentioned in the runbook wiki" requires the agent to know what "the bug tracker" and "the runbook wiki" *are*. With both in the directory, that request becomes two precise navigations instead of guesswork.
 
-Because the agent browses with *your* browser session, directory entries can point at private, authenticated systems — your Jira, your intranet wiki, your cloud console. If the site asks for login mid-task, the auth pause ([§4.4](#44-inline-cards)) kicks in and the task continues after you sign in.
+Because the agent browses with *your* browser session, directory entries can point at private, authenticated systems — your Jira, your intranet wiki, your cloud console. If the site asks for login mid-task, the auth pause ([§4.4](#45-inline-cards)) kicks in and the task continues after you sign in.
 
 ### 5.2 Anatomy of an entry
 
@@ -528,7 +529,7 @@ The mechanics:
 - **Bookmarks** (`bookmarks` permission): used read-only, only to power the `@` bookmark picker in the chat input. The extension never modifies your bookmarks.
 - **Offscreen document** (`offscreen` permission): a hidden page created on demand to run pdf.js for `read_pdf` and an OOXML unzip/parse for `read_office_document`. No data leaves the device; it fetches the file with your existing session so cookie-gated PDFs and Office files work. Office support covers OOXML only (`.docx`/`.pptx`/`.xlsx`); legacy binary `.doc`/`.xls`/`.ppt` are not supported, and spreadsheets return raw cell values (not formatted/computed display).
 - **Tab groups** (`tabGroups` permission): used to collect the tabs the agent opens into a named per-conversation group. The extension never reads or closes tabs you opened yourself unless you ask.
-- **Downloads** (`downloads` permission): used only to save files *you* ask for — CSV/JSON tables, generated Word documents, exported conversations, and backups. Every save opens a **Save As dialog**, so you choose the filename and folder each time rather than having files dropped silently into your Downloads folder.
+- **Downloads** (`downloads` permission): used only to save files *you* ask for — CSV/JSON tables, text and markdown files, exported conversations, and backups. Every save opens a **Save As dialog**, so you choose the filename and folder each time rather than having files dropped silently into your Downloads folder.
 
 **What's stored, what isn't:**
 

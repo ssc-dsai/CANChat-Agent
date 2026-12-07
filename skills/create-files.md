@@ -25,5 +25,4 @@ Goal: when the user wants a `.txt`, `.md`, or other text-based file, call `creat
 **Step 4 — Revise if needed.**
 
 - If the user wants edits, update the content and call `create_file` again.
-- If the user wants a Word document instead, use `create_word_document`.
 - If the user wants a data table, use `export_data` instead.

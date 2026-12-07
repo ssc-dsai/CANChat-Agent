@@ -363,6 +363,7 @@ export function NotebooksWorkspace() {
         onChange={handleArchiveSelect}
       />
       <header class="ws-notebooks-header">
+        <a class="ws-back-link" href="workspace.html#chat">← CANChat Agent</a>
         <h2>{t('repos.title')}</h2>
         <p class="settings-note">{t('repos.note')}</p>
         <div class="ws-nav" style={{ marginTop: '12px' }}>
@@ -386,7 +387,7 @@ export function NotebooksWorkspace() {
       {activeTab === 'indexing' && (
         <div class="ws-indexing-grid">
           <div class="ws-indexing-card">
-            <h3>📁 Local Files & Folders</h3>
+            <h3>Local files & folders</h3>
             <p class="settings-note">Add individual files or drop an entire folder to embed on-device.</p>
             <RepoUpload
               onDone={(s) => {
@@ -410,19 +411,19 @@ export function NotebooksWorkspace() {
           </div>
 
           <div class="ws-indexing-card">
-            <h3>☁️ SharePoint & OneDrive</h3>
+            <h3>SharePoint & OneDrive</h3>
             <p class="settings-note">Index team document libraries directly into searchable notebooks.</p>
             <SharePointSection onChanged={() => void load()} />
           </div>
 
           <div class="ws-indexing-card">
-            <h3>📧 Office 365 Mailbox</h3>
+            <h3>Office 365 mailbox</h3>
             <p class="settings-note">Connect via Microsoft Graph to index email correspondence.</p>
             <MailboxSection onChanged={() => void load()} />
           </div>
 
           <div class="ws-indexing-card">
-            <h3>📥 Knowledge Base Archive</h3>
+            <h3>Knowledge base archive</h3>
             <p class="settings-note">Restore or import a shared .kb.json notebook archive file.</p>
             <div class="repo-folder-row" style={{ marginTop: '8px' }}>
               <button class="btn btn-primary" onClick={triggerArchivePicker}>
@@ -441,7 +442,7 @@ export function NotebooksWorkspace() {
               <input
                 type="text"
                 class="ws-notebook-search"
-                placeholder="Filter notebooks…"
+                placeholder="Filter…"
                 value={searchQuery}
                 onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
               />
@@ -450,14 +451,14 @@ export function NotebooksWorkspace() {
                 title="Add new sources"
                 onClick={() => setActiveTab('indexing')}
               >
-                + Add
+                Add sources
               </button>
               <button
                 class="btn btn-small"
-                title="Reload/Import a .kb.json notebook archive"
+                title="Import a .kb.json knowledge base archive"
                 onClick={triggerArchivePicker}
               >
-                📥 Reload
+                Import
               </button>
             </div>
 
@@ -466,13 +467,6 @@ export function NotebooksWorkspace() {
             ) : repos.length === 0 ? (
               <div class="ws-empty-state" style={{ padding: '16px', textAlign: 'center' }}>
                 <p class="settings-note">{t('repos.empty')}</p>
-                <button
-                  class="btn btn-small btn-primary"
-                  style={{ marginTop: '10px' }}
-                  onClick={() => setActiveTab('indexing')}
-                >
-                  + Ingest Sources &rarr;
-                </button>
               </div>
             ) : filteredRepos.length === 0 ? (
               <p class="settings-note" style={{ padding: '12px' }}>No matching notebooks found.</p>
@@ -528,7 +522,7 @@ export function NotebooksWorkspace() {
                           disabled={exportBusy === selectedRepo.name}
                           onClick={() => void saveArchive(selectedRepo.name)}
                         >
-                          💾 Save Archive (.kb.json)
+                          Save archive (.kb.json)
                         </button>
                         <button
                           class="btn btn-small"
@@ -556,25 +550,25 @@ export function NotebooksWorkspace() {
                       class={`ws-notebook-subtab ${detailSubTab === 'overview' ? 'is-active' : ''}`}
                       onClick={() => setDetailSubTab('overview')}
                     >
-                      📄 Overview
+                      Overview
                     </button>
                     <button
                       class={`ws-notebook-subtab ${detailSubTab === 'graph' ? 'is-active' : ''}`}
                       onClick={() => setDetailSubTab('graph')}
                     >
-                      🕸️ Concept Graph
+                      Concept graph
                     </button>
                     <button
                       class={`ws-notebook-subtab ${detailSubTab === 'studio' ? 'is-active' : ''}`}
                       onClick={() => setDetailSubTab('studio')}
                     >
-                      🎓 Studio Artifacts
+                      Studio
                     </button>
                     <button
                       class={`ws-notebook-subtab ${detailSubTab === 'docs' ? 'is-active' : ''}`}
                       onClick={() => setDetailSubTab('docs')}
                     >
-                      📁 Documents ({docs.length})
+                      Documents ({docs.length})
                     </button>
                   </nav>
                 )}

@@ -1,13 +1,11 @@
 // =============================================================================
 // Offscreen document — a hidden DOM context the service worker spins up for
 // work that needs Window APIs it lacks (DOMParser, the async OPFS file
-// system). It owns three jobs, routed by message `target`/`type`:
+// system). It owns two jobs, routed by message `target`/`type`:
 //   - `extract_pdf` / `extract_office`: convert a PDF or an Office/OpenDocument/
 //     RTF/EPUB file to Markdown with anydoc (a WASM document-conversion
 //     library — see anydocParse.ts).
 //   - RAG (`offscreen-repo`): delegate to `repoStore` (OPFS-backed vector store).
-//   - Products (`offscreen-product`): delegate to `productStore` (OPFS-backed
-//     durable outputs from scheduled tasks/triggers).
 // The service worker reaches these via `offscreenClient`; this file is the
 // receiving end of that channel. Heavy/binary work lives here so it can't stall
 // the worker and so it has a real Window to use.
@@ -21,13 +19,8 @@ import type {
   ExtractOfficeResponse,
   ExtractPdfRequest,
   ExtractPdfResponse,
-  GenerateDocumentRequest,
-  GenerateDocumentResponse,
-  GeneratePresentationRequest,
   NerLocalRequest,
   NerLocalResponse,
-  ProductRequest,
-  ProductResponse,
   RepoRequest,
   RepoResponse,
 } from '../shared/messages';
@@ -56,7 +49,6 @@ import {
   repoStudioGet,
   repoStudioSet,
 } from './repoStore';
-import { productDelete, productExportAll, productGet, productImportAll, productList, productSave } from './productStore';
 import { initVectorSimd, simdDotBatch } from './vectorSimd';
 import { setSimdBackend } from '../shared/vectorSearch';
 import { isExtensionBackgroundSender } from '../shared/senderTrust';
@@ -64,7 +56,7 @@ import { isExtensionBackgroundSender } from '../shared/senderTrust';
 // Every request this document serves comes from the service worker
 // (offscreenClient.ts). Ignore anything else — in particular content scripts,
 // whose broadcasts also reach this document — so a web page can never read,
-// export or delete repositories/products here.
+// export or delete repositories here.
 function fromExtensionBackground(sender: chrome.runtime.MessageSender): boolean {
   return isExtensionBackgroundSender(sender, { id: chrome.runtime.id, root: chrome.runtime.getURL('') });
 }
@@ -161,50 +153,6 @@ chrome.runtime.onMessage.addListener((message: ExtractPdfRequest, sender, sendRe
   if (!fromExtensionBackground(sender)) return undefined;
   if (message?.target !== 'offscreen' || message.type !== 'extract_pdf') return undefined;
   extractPdf(message.url, message.maxChars).then(sendResponse);
-  return true; // async response
-});
-
-// ----- Document generation: markdown → .docx (create_word_document tool). -----
-
-chrome.runtime.onMessage.addListener((message: GenerateDocumentRequest, sender, sendResponse) => {
-  if (!fromExtensionBackground(sender)) return undefined;
-  if (message?.target !== 'offscreen' || message.type !== 'generate_document') return undefined;
-  (async () => {
-    try {
-      // Lazy import so the docx library only loads when generation is requested.
-      const { markdownToDocxBase64 } = await import('./docGen');
-      const dataBase64 = await markdownToDocxBase64(message.title, message.markdown);
-      sendResponse({
-        ok: true,
-        dataBase64,
-        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      } satisfies GenerateDocumentResponse);
-    } catch (e) {
-      sendResponse({ ok: false, error: String(e) } satisfies GenerateDocumentResponse);
-    }
-  })();
-  return true; // async response
-});
-
-// ----- Presentation generation: slide spec → .pptx (create_powerpoint tool). -----
-
-chrome.runtime.onMessage.addListener((message: GeneratePresentationRequest, sender, sendResponse) => {
-  if (!fromExtensionBackground(sender)) return undefined;
-  if (message?.target !== 'offscreen' || message.type !== 'generate_presentation') return undefined;
-  (async () => {
-    try {
-      // Lazy import so pptxgenjs only loads when a deck is requested.
-      const { slidesToPptxBase64 } = await import('./pptGen');
-      const dataBase64 = await slidesToPptxBase64(message.title, message.slides);
-      sendResponse({
-        ok: true,
-        dataBase64,
-        mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      } satisfies GenerateDocumentResponse);
-    } catch (e) {
-      sendResponse({ ok: false, error: String(e) } satisfies GenerateDocumentResponse);
-    }
-  })();
   return true; // async response
 });
 
@@ -314,34 +262,6 @@ chrome.runtime.onMessage.addListener((message: RepoRequest, sender, sendResponse
   if (!fromExtensionBackground(sender)) return undefined;
   if (message?.target !== 'offscreen-repo') return undefined;
   handleRepo(message).then(sendResponse);
-  return true; // async response
-});
-
-async function handleProduct(req: ProductRequest): Promise<ProductResponse> {
-  try {
-    switch (req.op) {
-      case 'save':
-        return { ok: true, result: await productSave(req.filename, req.mimeType, req.dataBase64, { sourceTitle: req.sourceTitle, conversationId: req.conversationId }) };
-      case 'list':
-        return { ok: true, result: await productList() };
-      case 'get':
-        return { ok: true, result: await productGet(req.id) };
-      case 'delete':
-        return { ok: true, result: await productDelete(req.id) };
-      case 'export':
-        return { ok: true, result: await productExportAll() };
-      case 'import':
-        return { ok: true, result: await productImportAll(req.products) };
-    }
-  } catch (e) {
-    return { ok: false, error: String(e) };
-  }
-}
-
-chrome.runtime.onMessage.addListener((message: ProductRequest, sender, sendResponse) => {
-  if (!fromExtensionBackground(sender)) return undefined;
-  if (message?.target !== 'offscreen-product') return undefined;
-  handleProduct(message).then(sendResponse);
   return true; // async response
 });
 

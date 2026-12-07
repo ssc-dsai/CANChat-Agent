@@ -284,8 +284,6 @@ export interface Settings {
   awsAccountId?: string;
   /** Bedrock Mantle SSO: permission set name to get role credentials for. */
   awsSsoRoleName?: string;
-  /** Optional Ideogram API key used by the image-generation tool. */
-  ideogramApiKey?: string;
   /**
    * Azure OpenAI's required api-version (e.g. "2024-02-01"). When set, the
    * adapter switches to Azure mode for every service: it appends

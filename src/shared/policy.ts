@@ -40,8 +40,6 @@ export function actionRank(cls: ActionClass): number {
 export interface PolicyInput {
   tool: string;
   actionClass: ActionClass;
-  /** Attended chat (a human is present) vs. an unattended scheduled/triggered run. */
-  attended: boolean;
   /** Trust level of the sourcing capability, if the tool came from the registry. */
   trustLevel?: string;
   capabilityKind?: string;
@@ -52,8 +50,6 @@ export interface PolicyInput {
    * acts on. Undefined means the call can't be covered by a session approval.
    */
   sessionApprovalKey?: string;
-  /** Tools that are fine attended but must never run unattended (silent). */
-  unattendedBlockedTools?: ReadonlySet<string>;
 }
 
 export type PolicyDecision =
@@ -76,14 +72,12 @@ function isTrusted(level: string | undefined): boolean {
  * can never grant what an earlier branch denied.
  *
  *   1. financial/legal is always denied (spec §12.3 "disabled by default").
- *   2. unattended runs may only perform read-class work (and never a
- *      tool on the unattended-blocked list).
- *   3. a tool the user approved for the session is allowed, but only up to
+ *   2. a tool the user approved for the session is allowed, but only up to
  *      record_modification — never for destructive/financial actions.
- *   4. read-class: allowed outright for trusted capabilities, else approval
+ *   3. read-class: allowed outright for trusted capabilities, else approval
  *      when it came from a low-trust capability.
- *   5. low-risk writes are allowed (the UI shows a visible indication).
- *   6. everything else (external comms, record mods, destructive) needs approval.
+ *   4. low-risk writes are allowed (the UI shows a visible indication).
+ *   5. everything else (external comms, record mods, destructive) needs approval.
  */
 /**
  * What a "remember for this session" approval covers: one tool on one site, or
@@ -106,30 +100,14 @@ export function sessionApprovalKey(
 }
 
 export function evaluatePolicy(input: PolicyInput): PolicyDecision {
-  const { tool, actionClass, attended, trustLevel, sessionApprovedTools } = input;
+  const { actionClass, trustLevel, sessionApprovedTools } = input;
 
   // 1 — financial/legal off by default, in every context.
   if (actionClass === 'financial_legal') {
     return { kind: 'deny', rule: 'financial_legal_disabled' };
   }
 
-  // 2 — unattended runs are read-only and never touch blocked tools.
-  if (!attended) {
-    if (input.unattendedBlockedTools?.has(tool)) {
-      return { kind: 'deny', rule: 'unattended_blocked' };
-    }
-    if (actionClass !== 'read') {
-      return { kind: 'deny', rule: 'unattended_requires_approval' };
-    }
-    // A read from a low-trust capability still can't get interactive approval
-    // when unattended, so deny rather than hang.
-    if (!isTrusted(trustLevel) && input.capabilityKind) {
-      return { kind: 'deny', rule: 'unattended_low_trust_capability' };
-    }
-    return { kind: 'allow' };
-  }
-
-  // 3 — session approval short-circuits, but not for the two most dangerous
+  // 2 — session approval short-circuits, but not for the two most dangerous
   // classes: a "remember for session" tick must never blanket-authorize
   // deletes or payments.
   if (
@@ -140,7 +118,7 @@ export function evaluatePolicy(input: PolicyInput): PolicyDecision {
     return { kind: 'allow' };
   }
 
-  // 4 — read-class.
+  // 3 — read-class.
   if (actionClass === 'read') {
     if (input.capabilityKind && !isTrusted(trustLevel)) {
       return { kind: 'needs_approval', reasonClass: 'read' };
@@ -148,12 +126,12 @@ export function evaluatePolicy(input: PolicyInput): PolicyDecision {
     return { kind: 'allow' };
   }
 
-  // 5 — low-risk writes proceed with a visible indication (UI concern).
+  // 4 — low-risk writes proceed with a visible indication (UI concern).
   if (actionClass === 'low_risk_write') {
     return { kind: 'allow' };
   }
 
-  // 6 — external comms, record modification, destructive.
+  // 5 — external comms, record modification, destructive.
   return { kind: 'needs_approval', reasonClass: actionClass };
 }
 
@@ -177,7 +155,6 @@ export const TOOL_ACTION_CLASS: Record<string, ActionClass> = {
   sharepoint_search: 'read',
   microsoft365_search: 'read',
   calendar_search: 'read',
-  list_scheduled_tasks: 'read',
   // Navigation / page inspection: opening or moving to a URL to *read* it is
   // read-class (domain permission), not an approval-worthy action. Committing
   // actions on the page (click/submit/type) stay gated below.
@@ -209,11 +186,8 @@ export const TOOL_ACTION_CLASS: Record<string, ActionClass> = {
   // --- persistence / record modification --------------------------------
   save_as_skill: 'record_modification',
   save_app_playbook: 'record_modification',
-  schedule_task: 'record_modification',
-  start_research_job: 'record_modification', // starts persistent background automation — confirm first
 
   // --- destructive (irreversible, or arbitrary code) --------------------
-  cancel_scheduled_task: 'destructive',
   run_javascript: 'destructive', // arbitrary code in the page — worst case
   press_keys: 'destructive', // keyboard input can submit/trigger
   click_at: 'destructive', // coordinate click can commit anything

@@ -1,6 +1,6 @@
 // Portable similarity-search math for the on-device RAG store. Pure functions,
-// no chrome.* / OPFS / DOM — so both the extension's offscreen repo store
-// (src/offscreen/repoStore.ts) and the Word add-in (word-addin/) share one
+// no chrome.* / OPFS / DOM — so the extension's offscreen repo store
+// (src/offscreen/repoStore.ts) and its tests share one
 // implementation of how query vectors are normalized, quantized, and scored
 // against the stored int8 vectors.
 
@@ -148,10 +148,8 @@ function topKByScore(n: number, limit: number, scoreFn: (i: number) => number): 
 /**
  * Optional WASM-accelerated batch scorer for the hot loop below, injected by
  * the Chrome-extension offscreen document only (src/offscreen/vectorSimd.ts) —
- * never loaded by this file itself. This module is shared with the Office
- * add-in build (word-addin/), a separate environment with no guarantee of
- * MV3's 'wasm-unsafe-eval' CSP, so it must stay dependency-free; callers that
- * never call `setSimdBackend` (e.g. the add-in) get byte-for-byte the same JS
+ * never loaded by this file itself. This module stays dependency-free; callers that
+ * never call `setSimdBackend` (e.g. unit tests) get byte-for-byte the same JS
  * behavior as before this existed.
  */
 type SimdBackend = (vectors: Int8Array, qw: Float32Array, dim: number, chunkCount: number) => Float32Array;

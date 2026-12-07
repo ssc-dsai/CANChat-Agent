@@ -17,8 +17,7 @@
     "unlimitedStorage",
     "downloads",
     "alarms",
-    "identity",
-    "notifications"
+    "identity"
   ],
   "host_permissions": ["<all_urls>"],
   "content_scripts": [

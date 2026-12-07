@@ -61,9 +61,6 @@ body {
   color: var(--text);
   max-width: 80%;
 }
-.drop-overlay-icon {
-  font-size: 26px;
-}
 .drop-overlay-title {
   font-size: 14px;
   font-weight: 600;
@@ -83,7 +80,8 @@ body {
   position: relative;
   z-index: 20;
   border: 0;
-  border-bottom: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
   border-radius: 0;
 }
 
@@ -219,7 +217,7 @@ body {
   padding: 0 4px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg-input);
+  background: var(--bg-field);
   color: var(--text);
   font-size: 11px;
 }
@@ -332,49 +330,6 @@ body {
   color: var(--accent);
 }
 
-.new-chat-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
-  border: 1px solid var(--accent-fill);
-  border-radius: 999px;
-  background: var(--accent-fill);
-  color: #fff;
-  cursor: pointer;
-  line-height: 1;
-  min-height: 32px;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-  transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease, opacity 0.12s ease;
-}
-
-.new-chat-btn:hover:not(:disabled) {
-  background: var(--accent-fill-hover);
-  border-color: var(--accent-fill-hover);
-}
-
-.new-chat-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.new-chat-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.new-chat-btn svg {
-  width: 14px;
-  height: 14px;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  fill: none;
-  flex-shrink: 0;
-}
-
 .link-btn {
   background: none;
   border: none;
@@ -422,16 +377,25 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
-.context-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
 .repo-actions {
   display: flex;
   gap: 6px;
-  margin-top: 6px;
+}
+.repo-actions .btn {
+  white-space: nowrap;
+  flex: none;
+}
+.context-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.context-head .link-btn {
+  text-decoration: none;
 }
 .repo-input-wrap {
   position: relative;
@@ -442,11 +406,11 @@ body {
 .repo-input {
   flex: 1;
   min-width: 0;
-  background: var(--bg-input);
+  background: var(--bg-field);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
-  padding: 4px 22px 4px 8px;
+  padding: 5px 22px 5px 8px;
   font-size: 12px;
 }
 .repo-input:focus {
@@ -475,7 +439,7 @@ body {
 
 .context-tabs {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 2px 0 0;
   padding: 0;
   max-height: 110px;
   overflow-y: auto;
@@ -673,6 +637,14 @@ body {
   gap: 10px;
 }
 
+.chat-empty-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.chat-empty-skills {
+  justify-content: center;
+  margin-top: 10px;
+}
 .chat-empty {
   color: var(--text-dim);
   font-size: 13px;
@@ -700,14 +672,15 @@ body {
 
 .msg-user {
   align-self: flex-end;
-  background: var(--accent-dim);
-  /* Bubble background is a dark blue in both themes. */
-  color: #fff;
+  background: var(--brand-soft);
 }
 
+/* Answers read as page text, not a bubble: full width, no fill. Only the
+   user's own messages are boxed, which is enough to tell the turns apart. */
 .msg-assistant {
-  align-self: flex-start;
-  background: var(--bg-panel);
+  align-self: stretch;
+  max-width: 100%;
+  padding: 2px 0;
 }
 
 /* Rendered markdown inside assistant messages */
@@ -1156,7 +1129,7 @@ body {
 
 .chat-input {
   width: 100%;
-  background: var(--bg-input);
+  background: var(--bg-field);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
@@ -1187,39 +1160,44 @@ body {
   font-weight: 700;
 }
 
-/* The chat composer is the primary action, so make it more pronounced than the
-   reused .chat-input fields (Settings/skill textareas keep the plainer style):
-   taller, a stronger 2px accent-tinted border, larger text, a bolder placeholder
-   and a subtle lift. */
-.chat-input-row .chat-input {
-  min-height: 3.4em;
-  padding: 11px 13px;
-  font-size: 14px;
-  border-width: 2px;
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+/* The composer is one bordered box: the editor on top, its actions underneath.
+   The box (not the editor) carries the border and the focus ring. */
+.composer {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-field);
 }
-.chat-input-row .chat-input:focus {
+.composer:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--brand-soft);
 }
-.chat-input-row .chat-input:empty::before {
-  color: color-mix(in srgb, var(--text-dim) 75%, var(--text));
-  font-weight: 500;
+.composer .chat-input,
+.composer .chat-input:focus {
+  border: none;
+  box-shadow: none;
+  background: none;
+  padding: 10px 12px 4px;
+  font-size: 14px;
+  min-height: 3em;
 }
-
-.chat-buttons {
+.composer-actions {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 6px;
+}
+.composer-spacer {
+  flex: 1;
+}
+.composer-actions .btn {
+  margin-left: 4px;
 }
 
-.mic-btn {
-  padding-inline: 10px;
-}
-
-.mic-btn.mic-recording {
-  background: #d92d20;
-  border-color: #d92d20;
+.mic-btn.mic-recording,
+.mic-btn.mic-recording:hover:not(:disabled) {
+  background: var(--error);
   color: #fff;
   animation: mic-pulse 1.2s ease-in-out infinite;
 }
@@ -1324,6 +1302,10 @@ body {
   flex-wrap: wrap;
 }
 
+.skill-hint:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .skill-hint {
   background: var(--bg-input);
   border: 1px solid var(--border);
@@ -1379,7 +1361,7 @@ body {
 
 /* Buttons */
 .btn {
-  background: var(--bg-input);
+  background: var(--bg-field);
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 8px;
@@ -1671,7 +1653,7 @@ body {
 
 .field input,
 .field select {
-  background: var(--bg-input);
+  background: var(--bg-field);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
@@ -1804,7 +1786,7 @@ body {
 .repo-upload input[type='text'] {
   width: 100%;
   box-sizing: border-box;
-  background: var(--bg-input);
+  background: var(--bg-field);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
@@ -2134,7 +2116,7 @@ body {
 
 .skills-search {
   width: 100%;
-  background: var(--bg-input);
+  background: var(--bg-field);
   border: 1px solid var(--border);
   border-radius: 10px;
   color: var(--text);
@@ -2500,7 +2482,7 @@ body {
 .conv-search {
   flex: 1;
   min-width: 0;
-  background: var(--bg-input);
+  background: var(--bg-field);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
@@ -2514,7 +2496,7 @@ body {
 }
 .conv-sort {
   flex: none;
-  background: var(--bg-input);
+  background: var(--bg-field);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
@@ -2643,7 +2625,7 @@ body {
 
 .label-input {
   width: 100%;
-  background: var(--bg-input);
+  background: var(--bg-field);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 5px 8px;
@@ -2754,16 +2736,4 @@ body {
 .prompt-broad-grant {
   align-self: center;
   font-size: 12px;
-}
-
-/* Narrow side panel: the brand must never truncate, and fonts differ by
-   platform (Linux renders wider than macOS). Below 380px the New Chat button
-   drops its text and keeps the icon; its aria-label and tooltip still name it. */
-@media (max-width: 380px) {
-  .new-chat-btn span {
-    display: none;
-  }
-  .new-chat-btn {
-    padding: 6px 9px;
-  }
 }

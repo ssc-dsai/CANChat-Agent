@@ -84,14 +84,14 @@ test.describe('header overflow menu', () => {
     await sidebar.keyboard.press('Escape');
   });
 
-  test('glass chrome adapts to dark, reduced-motion, and forced-color modes', async ({ sidebar }) => {
+  test('chrome adapts to dark, reduced-motion, and forced-color modes', async ({ sidebar }) => {
     await sidebar.setViewportSize({ width: 400, height: 700 });
     await sidebar.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
 
     const darkSurface = await sidebar.evaluate(() =>
-      getComputedStyle(document.documentElement).getPropertyValue('--glass-surface').trim(),
+      getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
     );
-    expect(darkSurface).toBe('#262031');
+    expect(darkSurface).toBe('#181421');
     const transitionDuration = await sidebar.locator('.header .icon-btn').first().evaluate(
       (element) => getComputedStyle(element).transitionDuration,
     );

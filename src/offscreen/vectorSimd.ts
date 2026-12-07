@@ -1,9 +1,7 @@
 // =============================================================================
 // Offscreen-only loader for the Rust/WASM batch dot-product kernel (see
 // wasm/vector-simd/). This module is imported only from offscreen.ts — never
-// from src/shared/vectorSearch.ts itself, which stays dependency-free and is
-// shared with the Office add-in build (word-addin/), a separate environment
-// with no guarantee of MV3's 'wasm-unsafe-eval' CSP. vectorSearch.ts exposes
+// from src/shared/vectorSearch.ts itself, which stays dependency-free. vectorSearch.ts exposes
 // setSimdBackend() as the one hook this module plugs into; the JS loop
 // remains the automatic fallback everywhere else.
 // =============================================================================

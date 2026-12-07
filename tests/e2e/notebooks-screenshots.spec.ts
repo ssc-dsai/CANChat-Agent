@@ -69,7 +69,7 @@ test.describe('notebooks workspace & model settings screenshots', () => {
 
     // Switch to Indexing tab
     await page.getByRole('button', { name: 'Indexing' }).click();
-    await expect(page.getByText('Local Files & Folders')).toBeVisible();
+    await expect(page.getByText('Local files & folders')).toBeVisible();
 
     // Capture Indexing tab
     await page.screenshot({ path: `${SHOTS}/10-notebooks-ingestion.png` });

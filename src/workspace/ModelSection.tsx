@@ -87,7 +87,6 @@ export function ModelSection() {
         subscriptionProvider: undefined,
         protocol: settings.protocol,
         bedrockMantle: settings.bedrockMantle || undefined,
-        ideogramApiKey: settings.ideogramApiKey?.trim() || undefined,
         apiVersion: settings.apiVersion?.trim() || undefined,
         awsRegion: settings.awsRegion?.trim() || undefined,
         awsAccessKeyId: settings.awsAccessKeyId?.trim() || undefined,
@@ -230,18 +229,6 @@ export function ModelSection() {
           />
           <span class="field-note">{t('settings.apiVersionNote')}</span>
         </label>}
-      </Group>
-
-      <Group title={t('settings.groupImage')} desc={t('settings.groupImageDesc')}>
-        <label class="field">
-          <span>{t('settings.ideogramApiKey')}</span>
-          <input
-            type="password"
-            placeholder="ik-…"
-            value={settings.ideogramApiKey ?? ''}
-            onInput={(e) => update({ ideogramApiKey: (e.target as HTMLInputElement).value })}
-          />
-        </label>
       </Group>
 
       <Group title={t('settings.groupDecisionModel')} desc={t('settings.groupDecisionModelDesc')}>

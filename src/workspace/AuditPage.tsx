@@ -87,7 +87,7 @@ export function AuditPage() {
                 {events.map((ev) => (
                   <tr key={ev.eventId}>
                     <td class="ws-dim">{new Date(ev.timestamp).toLocaleTimeString()}</td>
-                    <td>{ev.eventType}{ev.unattended ? ' 🕒' : ''}</td>
+                    <td>{ev.eventType}</td>
                     <td>{ev.tool ?? '—'}</td>
                     <td class="ws-dim">{ev.target?.origin ?? '—'}</td>
                     <td>

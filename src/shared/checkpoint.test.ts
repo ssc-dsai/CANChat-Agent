@@ -33,7 +33,6 @@ const sample: InFlightCheckpoint = {
   plan: [{ text: 'do thing', status: 'in_progress' }],
   findings: ['found A'],
   lastUserText: 'research X',
-  unattended: false,
   updatedAt: new Date().toISOString(),
 };
 

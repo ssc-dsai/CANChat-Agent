@@ -32,7 +32,6 @@ export interface AuditEvent {
   policyRule?: string; // e.g. 'financial_legal_disabled' when denied
   result?: 'success' | 'error' | 'denied';
   durationMs?: number;
-  unattended?: boolean; // scheduled/triggered run vs. attended chat
 }
 
 /** SHA-256 as lowercase hex. Used for input/output digests. */

@@ -6,12 +6,15 @@
 :root {
   color-scheme: light dark;
   --bg: #ffffff;
-  --bg-panel: #f7f4fa;
-  --bg-input: #efeaf4;
+  --bg-panel: #f7f6f9;
+  --bg-input: #f1f0f4;
+  /* Form fields and secondary buttons: plain surface with a border, so the
+     only tinted things on screen are the ones that carry meaning. */
+  --bg-field: #ffffff;
   /* Elevated surface for grouped "cards" (settings groups, dialogs): pure
      white above the panel tint in light mode, one step lighter in dark. */
   --bg-card: #ffffff;
-  --border: #e0d8e8;
+  --border: #e3e0e8;
   --text: #1c1726;
   --text-dim: #5a5366;
   --accent: #6e2a8c;
@@ -27,14 +30,6 @@
   --error: #c03434;
   /* Strong elevation is reserved for menus and modal surfaces. */
   --shadow-2: 0 4px 14px rgba(28, 23, 38, 0.12), 0 14px 40px rgba(28, 23, 38, 0.14);
-  /* App chrome is opaque by default. Supporting browsers progressively enhance
-     these surfaces with bounded blur; content surfaces never use these tokens. */
-  --glass-surface: #faf8fc;
-  --glass-surface-enhanced: rgb(250 248 252 / 0.8);
-  --glass-border: rgb(86 32 110 / 0.18);
-  --glass-shadow: 0 8px 24px rgb(28 23 38 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.58);
-  --glass-blur: 18px;
-  --glass-saturation: 1.18;
   --scrim-soft: rgb(28 23 38 / 0.38);
   /* Label palette — light. Each key has a soft tinted bg + readable fg. */
   --chip-red-bg: #fbe0e0;
@@ -61,6 +56,7 @@
     --bg: #181421;
     --bg-panel: #211b2d;
     --bg-input: #2a2338;
+    --bg-field: #2a2338;
     --bg-card: #262031;
     --border: #3a3147;
     --text: #ece8f2;
@@ -76,10 +72,6 @@
     --ok: #3fb96c;
     --warn: #d8a01d;
     --error: #e05d5d;
-    --glass-surface: #262031;
-    --glass-surface-enhanced: rgb(38 32 49 / 0.82);
-    --glass-border: rgb(255 255 255 / 0.18);
-    --glass-shadow: 0 10px 28px rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.12);
     --scrim-soft: rgb(0 0 0 / 0.54);
     /* Label palette — dark. Muted bg with a brighter readable fg. */
     --chip-red-bg: #4a2526;
@@ -101,23 +93,6 @@
   }
 }
 
-/* Shared material primitive for navigation and high-value floating controls. */
-.glass-surface {
-  isolation: isolate;
-  color: var(--text);
-  background: var(--glass-surface);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-}
-
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass-surface {
-    background: var(--glass-surface-enhanced);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -125,32 +100,5 @@
     scroll-behavior: auto !important;
     animation: none !important;
     transition: none !important;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .glass-surface {
-    background: var(--glass-surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-@media (prefers-contrast: more) {
-  .glass-surface {
-    border-color: currentColor;
-    border-width: 2px;
-    box-shadow: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .glass-surface {
-    color: CanvasText;
-    background: Canvas;
-    border: 1px solid CanvasText;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }

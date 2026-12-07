@@ -68,11 +68,9 @@ or sends data.
 - **Knowledge bases** — save pages on your device and ask questions across them.
 - **MCP and WebMCP** tool integrations.
 - **Document handling:** read PDFs, Word/PowerPoint/Excel files, and video
-  captions; produce downloadable CSV/JSON tables and Word documents.
+  captions; produce downloadable CSV/JSON tables and text files.
 - **Voice prompts**, **page snapshots** for image-aware models, conversation
   **history with labels and search**, and one-file **backup/restore**.
-- **Deep research jobs** — exhaustive, hours-long background research that
-  survives the browser suspending the extension and ends in a cited report.
 - **Encryption vault** — optional passphrase-based encryption at rest for your
   API key, conversations, and knowledge bases.
 - **Audit log** — a local, digests-only record of every policy decision,
@@ -112,7 +110,7 @@ capabilities (declared in `public/manifest.json`):
 | **Bookmarks** | So you can reference a saved bookmark by typing `@`. |
 | **Tab groups** | To gather the tabs it opens into one named group per conversation. |
 | **Offscreen** | To build the on-device knowledge-base store and generate documents. |
-| **Downloads** | To save files you ask for (tables, Word docs, exported chats, backups) — always via a **Save As** dialog so you pick the name and folder. |
+| **Downloads** | To save files you ask for (tables, text files, exported chats, backups) — always via a **Save As** dialog so you pick the name and folder. |
 | **Access to all websites** (`<all_urls>`) | So it can read and act on whatever site you ask about. |
 
 > **Plain-language note:** "Access to all websites" sounds broad, but the agent
@@ -184,14 +182,16 @@ bottom, type a question and press **Enter** (use **Shift+Enter** for a new line)
 > *"Summarize this page in five bullet points."*
 
 The status pill shows **Thinking**, then **Acting** as it reads the page, and the
-answer appears as a chat bubble with a **Copy** button:
+answer appears in the chat with a **Copy** button:
 
 ![A chat answer in the side panel](usability/screenshots/04-chat-response.png)
 
-*What you're seeing:* the header (product name + status), the **browser-tools
-toolbar** (Screenshot · Capture full page · Refresh, and the knowledge-base
-row), your message (purple bubble, right), and the assistant's answer (left) with
-**Copy**. The composer hint reminds you that `@` inserts a bookmark and `#`
+*What you're seeing:* the header (product name + status and the History, New
+chat, Knowledge bases, Settings and More icons), the **knowledge-base bar**
+(a knowledge-base field with **+ Page**, **+ Tab group** and **+ Files**), your
+message (soft purple bubble, right), and the assistant's answer (plain text,
+left) with **Copy**. The composer at the bottom holds the message field with
+its Screenshot, Capture full page and Send buttons underneath. The composer hint reminds you that `@` inserts a bookmark and `#`
 references a knowledge base.
 
 ### Step 4 — Use the browser tools
@@ -241,6 +241,12 @@ Short, plain definitions for the terms used throughout this manual.
 **Purpose:** ask the agent anything. **How it works:** type and press **Enter**
 to send; **Shift+Enter** adds a line.
 
+The composer is one box: the message field on top and a row of actions
+underneath — **Screenshot** and **Capture full page** on the left (see §5.10),
+a **microphone** when a transcription model is set (§5.9), and **Send** on the
+right. While the agent is working, Send is replaced by **Pause** and **Stop**.
+Skills you mark "show as a button" appear as chips just above the composer.
+
 - **`@` — insert a bookmark.** Type `@` then part of a bookmark's name; pick from
   the menu to drop in that page's URL. The agent will open and read *that exact
   page*. The menu searches your **entire** bookmark folder tree (not just recent
@@ -255,25 +261,22 @@ to send; **Shift+Enter** adds a line.
 **Tip:** mentions are explicit instructions — use them when you want the agent to
 use a *specific* page or knowledge base rather than guessing or web-searching.
 
-### 5.2 Browser-tools toolbar (Context panel)
+### 5.2 Knowledge-base bar
 
-Just under the header sits the page-context toolbar (visible in the
-[chat screenshot](usability/screenshots/04-chat-response.png)):
+Just under the header sits a single row for saving what you're looking at
+(visible in the [chat screenshot](usability/screenshots/04-chat-response.png)):
 
-- **Screenshot** — capture the visible part of the current tab and attach it as
-  an image for a vision-capable model to read. (Downscaled automatically;
-  restricted pages like `chrome://` or the Web Store can't be captured.)
-- **Capture full page** — add the whole current page to the conversation.
-- **Refresh** — re-read the included tabs (enabled once context exists).
-- **Knowledge-base row** — type a name, then **Add tab** (save the current page)
-  or **Add group** (save every tab in this conversation's group) into that
-  on-device knowledge base.
-- **Skill buttons** — any skill you mark "show as a button" appears here for
-  one-click launching.
+- **Knowledge base field** — pick an existing knowledge base from the dropdown
+  or type a new name. It remembers the last one you used.
+- **+ Page** — save the current page into that knowledge base.
+- **+ Tab group** — save every tab in this conversation's group.
+- **+ Files** — choose files from your computer to add (the uploader opens above
+  the composer).
 
-The panel also lists included tabs with a **status dot** — green = read OK,
-amber = needs login, red = blocked/unsupported — and a **stale** tag if a page
-was read more than five minutes ago.
+Once the agent has read pages, a **Pages the agent has read** list appears under
+the bar. Each page has a **status dot** — green = read OK, amber = needs login,
+red = blocked/unsupported — and a **stale** tag if it was read more than five
+minutes ago. **Refresh** re-reads everything in the list.
 
 ### 5.3 Plans and tool activity (watching the agent work)
 
@@ -323,10 +326,10 @@ a card offers **Allow this site**, **Allow all sites**, or **Stop task**.
 
 The header status pill reads **Idle**, **Thinking**, **Acting**, **Paused**,
 **Awaiting approval**, **Auth required**, or **Error** (the dot gently pulses
-while working). Next to the composer:
+while working). In the composer's action row:
 
 - **Send** — submit your message.
-- **Pause / Resume** — hold the agent between steps and continue later.
+- **Pause / Resume** (replaces Send while the agent works) — hold the agent between steps and continue later.
 - **Stop** — end the current task immediately.
 
 ### 5.6 Skills
@@ -372,40 +375,40 @@ skill**, **Import from URL**, **Import JSON**, **Export JSON**, **Import zip**, 
   the workflow into a new skill via a button (the chip in §5.3) — the same
   packaging step as above, just triggered from the UI instead of by asking.
 
-### 5.7 Knowledge bases & Notebooks Workspace
+### 5.7 Knowledge bases
 
 **Purpose:** keep a private, on-device library of pages, documents, and folders and ask questions across
-them, with citations. **Add pages** with the toolbar's knowledge-base row
-(**Add tab** / **Add group**) or by asking the agent to "save this page to a
+them, with citations. **Add pages** with the knowledge-base bar under the header
+(**+ Page** / **+ Tab group** / **+ Files**) or by asking the agent to "save this page to a
 knowledge base called X." **Ask** by typing `#name` in the chat, or "search my X
-knowledge base for …". **Manage** them in the dedicated **Notebooks** workspace (`notebooks.html`).
+knowledge base for …". **Manage** them on the **Knowledge bases** page — the book icon in the side-panel header, or **Knowledge bases** in the Workspace nav.
 
-![Notebooks workspace — Master-Detail view with AI Overview, Concept Graph, Studio Artifacts, and Document list](user-guide/screenshots/09-notebooks-master-detail.png)
+![Knowledge bases page — list and detail view with AI Overview, Concept Graph, Studio Artifacts, and Document list](user-guide/screenshots/09-notebooks-master-detail.png)
 
-![Notebooks workspace — Ingestion & Indexing tab with Local Folders, SharePoint, and O365 Mailbox connectors](user-guide/screenshots/10-notebooks-ingestion.png)
+![Knowledge bases page — Add sources view with Local Folders, SharePoint, and O365 Mailbox connectors](user-guide/screenshots/10-notebooks-ingestion.png)
 
-The **Notebooks Workspace** is divided into two primary sub-tabs:
+The **Knowledge bases** page has two views:
 
-1. **Notebooks Tab (Master-Detail View):**
-   - **Left Master List:** Search and filter your notebooks by name. Click any notebook card to inspect its contents.
-   - **Right Detail Pane:**
-     - **📄 Overview:** AI-generated summary, key topic pills, and interactive suggested questions.
-     - **🕸️ Concept Graph:** Interactive radial entity relationship map, extracted thematic communities, and evidence sentence citations.
-     - **🎓 Studio Artifacts:** Auto-generated grounded Briefings, FAQs, and Study Guides.
-     - **📁 Documents:** Searchable document index with doc-level delete controls.
-     - **Export Knowledge Base (HTML):** 1-click standalone HTML dump featuring a Table of Contents, AI-generated title, and hyperlinked inline reference jump-links.
+1. **The list and detail view (default):**
+   - **Left list:** search your knowledge bases by name and click one to open it. **Add sources** and **Import** sit beside the search box.
+   - **Right detail pane**, with four sub-tabs:
+     - **Overview:** AI-generated summary, key topics, and suggested questions you can click to ask.
+     - **Concept graph:** an interactive map of the entities and themes found in the documents, with supporting sentences.
+     - **Studio:** generated, grounded Briefings, FAQs, and Study Guides.
+     - **Documents (n):** a searchable list of the documents, each with a delete control.
+     - **Export Knowledge Base (HTML):** a standalone HTML file with a table of contents, a generated title, and linked references. **Save archive (.kb.json)** saves the whole knowledge base as a file you can re-import later.
 
-2. **Indexing Tab:**
-   - Ingest new documents via file upload, drag-and-drop local folder sync, SharePoint / OneDrive library indexing, or Office 365 Mailbox connection.
+2. **Add sources:**
+   - **Local files & folders** (file upload, or drag a folder in), **SharePoint & OneDrive**, **Office 365 mailbox**, and **Knowledge base archive** (import a saved `.kb.json`).
 
 > Everything is stored **on your device** (in the browser's private file storage,
 > OPFS). By default, text is turned into search vectors by an **on-device** model
-> (no network) — see [Embeddings](#settings--advanced) to switch to an external
+> (no network) — see [Embeddings](#models-page--advanced-section) to switch to an external
 > endpoint, and [Privacy](#8-privacy-and-security).
 
 **Drag in files or an email.** Drop a file (PDF, Word, PowerPoint, Excel, text)
 **anywhere on the side panel** — a full-panel "Drop to add to a knowledge base"
-overlay appears — or onto the drop box on the Knowledge page. You can also **drag
+overlay appears — or onto the drop box on the Knowledge bases page. You can also **drag
 an email straight out of desktop Outlook**: the extension reads the message text
 (subject, sender, date, body) and shows a **preview card so you can confirm what
 it captured** before adding it. Pick or name a knowledge base and it's embedded
@@ -419,7 +422,7 @@ versions.)
 > anything to read. The **reliable path for Outlook is a `.eml` file:**
 > 1. In Outlook, **File → Save As → `.eml`** (or drag the message onto your
 >    Desktop to create one).
-> 2. Add it with the **📎 button** (or the Knowledge page's *Choose files*) — or
+> 2. Add it with the **+ Files** button (or the Knowledge bases page's *Choose files*) — or
 >    just drop the `.eml` onto the panel. It's parsed into
 >    subject/sender/date/body and shown in the preview.
 >
@@ -427,7 +430,7 @@ versions.)
 > this page to my X knowledge base." Drag-and-drop of the message itself is the
 > quick path on Windows and from Apple Mail.
 
-**Index a local folder.** In **Workspace → Knowledge**, **drag a folder from
+**Index a local folder.** On the **Knowledge bases** page (**Add sources**), **drag a folder from
 Finder/Explorer onto the drop box**. Its files and subfolders (text, Markdown, PDF,
 Word/PowerPoint/Excel) are read, embedded **on your device**, and made searchable.
 Drag the same folder again later to re-index only what changed. (Folder indexing uses
@@ -477,18 +480,18 @@ extra time per search in exchange for better answers; no setting to configure be
   instantly (only if the video has captions).
 - **Export a table** — for "collect X into a list" tasks, the agent emits a
   **data card** with **Download CSV**, **Download JSON**, and **Copy CSV**.
-- **Create a Word document** — "write this up as a Word doc" produces a download
-  card for a `.docx` file.
+- **Create a text file** — "save this as a markdown file" produces a download
+  card for a plain-text file (`.txt`, `.md`, `.csv`, `.json`, and similar).
 
-> **Saving files always asks where.** Every download — CSV/JSON tables, Word
-> documents, exported conversations, and backups — opens a **Save As** dialog so
+> **Saving files always asks where.** Every download — CSV/JSON tables, text
+> files, exported conversations, and backups — opens a **Save As** dialog so
 > you can rename the file or choose a folder, rather than it dropping silently
 > into your Downloads folder.
 
 ### 5.9 Voice prompts
 
 If you set a **transcription model** (Workspace → Models → Advanced), a **microphone**
-button appears beside Send. Tap to record, tap again to stop; your speech is
+button appears in the composer's action row. Tap to record, tap again to stop; your speech is
 transcribed into the composer. *One-time setup:* the side panel can't show the
 microphone permission prompt itself, so the first time it opens a small tab where
 you allow the mic; then return and tap again.
@@ -503,9 +506,13 @@ you allow the mic; then return and tap again.
 
 ### 5.10 Snapshots (for image-aware models)
 
-The **Screenshot** button attaches a picture of the current tab. Use it for
-charts, maps, or canvas apps whose text the page tools can't read — a
-vision-capable model reads the image directly. Pending snapshots show as
+The **Screenshot** button (camera icon, bottom-left of the composer) attaches a
+picture of the visible part of the current tab. Use it for charts, maps, or
+canvas apps whose text the page tools can't read — a vision-capable model reads
+the image directly. **Capture full page** (the icon beside it) scrolls the page
+top to bottom and attaches a series of screenshots — use it for long pages, and
+expect it to cost more tokens. Images are downscaled automatically; restricted
+pages like `chrome://` or the Web Store can't be captured. Pending snapshots show as
 thumbnails above the composer with a discard (✕) option.
 
 ### 5.11 Conversation history, labels, and search
@@ -524,7 +531,7 @@ Open **History** (clock icon, top-right). Conversations are saved automatically.
 
 ### 5.12 "New chat" and saving the current conversation
 
-In the header: **New Chat** starts a fresh conversation (your current
+In the header: **New chat** (pencil icon) starts a fresh conversation (your current
 conversation is kept in History — it isn't deleted). **Save conversation as
 HTML** lives in the **⋯ More** menu.
 
@@ -535,36 +542,6 @@ The header's **⋯ More** menu collects the less-frequent actions: the
 percentage to reset), **Save conversation as HTML**, **Undo last exchange**,
 and **Learn mode**. Language (Auto / English / Français) is in
 **Workspace → Settings** and switches the whole interface immediately.
-
-### 5.14 Deep research jobs (long-running background work)
-
-A normal request runs while you watch and finishes in one sitting. A **deep
-research job** is different: it's a large, exhaustive task that can run for
-**minutes to hours**, in the background, even while the browser has suspended
-the extension to save memory. You start one just by asking — e.g. *"Do deep,
-exhaustive research on X and write me a cited report"* — and the agent kicks off
-a job rather than trying to answer in a single turn.
-
-Once started, the job:
-
-- **Works through a growing list of sources.** It searches, opens each source in
-  a **background tab** (never stealing your focus), reads it, notes what it
-  found, and adds any promising follow-up leads — up to sensible caps on how many
-  sources and how deep it will go.
-- **Survives suspension.** The browser evicts idle extensions after ~30 seconds;
-  the job checkpoints its progress and uses a wake-up alarm to resume where it
-  left off, so it keeps going across suspensions with no window open.
-- **Ends with a cited report**, saved to the **Products** page (see §6) as a
-  Markdown document, and a completion notification.
-
-You watch and steer it from the **Jobs** page in the Workspace (see §6): each job
-shows its status, how many sources are processed vs. pending, a percentage and
-elapsed time, and buttons to **Pause**, **Resume**, **Cancel**, **View report**,
-or delete it. Research jobs are **read-only** — they read pages and write a local
-report — so, like any unattended run, they never take a state-changing action
-without you; they simply gather and synthesize.
-
-![Jobs console: running, paused, and finished research jobs, with a job's cited report open](user-guide/screenshots/06-jobs-console.png)
 
 ---
 
@@ -606,7 +583,7 @@ page.)
 | **Transcription model** | *(unset)* | Speech-to-text model for **voice prompts** (`/audio/transcriptions`). | Set (e.g. a Whisper-style model) to enable the mic. |
 | **Transcription endpoint URL / API key** | *(use main)* | Optional separate host/key for transcription. | Use to split voice onto a different service. |
 | **SharePoint base URL** | *(empty)* | Your SharePoint root (e.g. `https://contoso.sharepoint.com`) for searching SharePoint/OneDrive files. | Set if you want the agent to search your files using your signed-in session. |
-| **Azure app Client ID** | *(empty)* | Enables mail search, calendar, drafting, and mailbox indexing via Microsoft Graph. Needs a one-time Azure AD app registration by your IT admin (see [§5.7](#57-knowledge-bases-save-pages-and-ask-later)). | Required for any mail/calendar/draft feature; not needed for SharePoint/OneDrive. |
+| **Azure app Client ID** | *(empty)* | Enables mail search, calendar, drafting, and mailbox indexing via Microsoft Graph. Needs a one-time Azure AD app registration by your IT admin (see [§5.7](#57-knowledge-bases)). | Required for any mail/calendar/draft feature; not needed for SharePoint/OneDrive. |
 | **Azure tenant** | *(empty → `organizations`)* | Graph OAuth tenant id. | Leave blank unless your organization requires a specific tenant. |
 | **Custom instructions** | *(empty)* | Extra guidance appended to the agent's built-in instructions (tone, defaults, house style). | Optional. Keep it short and general. |
 
@@ -621,11 +598,11 @@ playbook library** here also polls a configurable **playbook index** (a hosted
 JSON list of installable `SKILL.md` files; defaults to the project's `skills/`
 folder) so listed skills install with one click.
 
-### Knowledge page
+### Knowledge bases page
 
 Your on-device page collections, with document/chunk counts and delete controls.
 Upload files or capture pages into a named base, then ask questions across them —
-see [§5.7](#57-knowledge-bases-save-pages-and-ask-later).
+see [§5.7](#57-knowledge-bases).
 
 ### Tools, Memory, and Settings pages
 
@@ -685,13 +662,13 @@ playbook library URL, and Backup & Restore):
 
 The Workspace is the full-tab console the **Settings** gear opens: the same
 conversation plus a dedicated page per management area — **Chat**,
-**Projects**, **Knowledge**, **Memory**, **Automations**, **Jobs**,
-**Products**, **Audit**, **Skills**, **Tools**, **Models**, and **Settings**
+**Knowledge bases** (opens the knowledge-base page), **Projects**, **Memory**,
+**Skills**, **Tools**, **Models**, **Audit**, and **Settings**
 (language, playbook library, Backup & Restore) — alongside result viewers for
 data tables and images. **Models** carries the connection card, the
 **Encryption vault** (see below), the full **Advanced** section, and **Model
 profiles & routing** (see next) for routing background work to a different
-model. **Jobs** tracks long-running research jobs (§5.14) and **Audit** is a
+model. **Audit** is a
 read-only record of what the agent did (see below). Changes made in the
 workspace and the side panel share the same on-device storage, so either
 surface always reflects the latest state.
@@ -735,8 +712,7 @@ The **Audit** page is a read-only, append-only log of every **policy decision,
 approval, and tool call** the agent makes, grouped one log per conversation.
 For each event it records the time, the event type, the tool, the page origin,
 the policy decision (and rule), the result (success / error / denied), a
-compact input→output fingerprint, and how long it took; a 🕒 marks anything a
-scheduled or triggered run did unattended.
+compact input→output fingerprint, and how long it took.
 
 Crucially, the audit log stores **digests only — never the actual page content,
 message text, or credentials.** It's there so you (or a reviewer) can verify
@@ -797,47 +773,6 @@ it never deletes anything. Deleting a project does not delete its conversations,
 memory, skills, or capabilities; they simply become invisible until you either
 switch back or reassign them.
 
-### Automations
-
-The **Automations** page in the Workspace is where background work — anything the
-agent does without you watching turn by turn — lives:
-
-- **Scheduled tasks.** Ask the agent to "schedule a task that checks my calendar
-  every morning at 8am" and it appears here: pause/resume it, delete it, and see
-  its recent runs (what it found, or what went wrong) shown in full, not
-  truncated — no need to hover to read it. When a run finishes you'll get a
-  desktop notification (click it to jump straight to this page) even if the
-  sidebar wasn't open; if that run created a file (e.g. "create a PowerPoint of
-  today's headlines"), it's saved to the **Products** page (see below) rather
-  than forced into an OS download prompt — handy if you have several jobs
-  running and don't want a download popup for each one.
-- **Event triggers.** "When I open a page on this site, run this skill" — e.g.
-  automatically triage a ticket queue whenever you open your Jira board. Set the
-  site, the skill to run, and (optionally) a cooldown so it doesn't refire every
-  time you're back on that tab within the same session.
-
-**Both of these — scheduled or triggered — run under the exact
-same safety rule as anything else unattended:** it can read, search, and gather
-freely, but a state-changing action (clicking something, filling a form,
-sending mail) still needs your approval, so it simply pauses and waits rather
-than acting without you. Nothing here can do something a normal chat message
-couldn't already do with your approval; these just decide *when* it runs.
-Running a SQL query against loaded data is also switched off unattended, even
-though it can't change anything outside the extension — it's off by default
-until there's someone present to sanity-check the result.
-
-### Products
-
-Files a scheduled task or event trigger generates — a PowerPoint, a Word
-document — land on the **Products** page in the Workspace, not your OS
-Downloads folder. Each entry shows its filename, when it was created, its
-size, and which task or trigger produced it; click **Download** to save a
-copy wherever you like, or **✕** to delete it once you're done. They're
-stored on-device (in the browser's private file system) and never expire on
-their own, so a week of morning digests won't scatter files across your
-Downloads folder — they're all in one place, timestamped, until you clear
-them.
-
 ---
 
 ## 7. Common workflows
@@ -851,7 +786,7 @@ Each is a request you type into the composer; the agent handles the steps.
 | **Analyze multiple tabs** | "Compare what's across my open tabs." | Reads all tabs (with your approval), groups common vs. unique findings. |
 | **Search an authenticated site** | "Find my open Jira tickets." / "Search SharePoint for the Q3 plan." | Uses your existing logged-in session; pauses for login if needed. |
 | **Collect data into a spreadsheet** | "List every product on these pages with name and price as a table." | Gathers rows, emits a Download CSV/JSON card. |
-| **Write a document** | "Draft a one-page summary as a Word document." | Produces a downloadable `.docx`. |
+| **Write a document** | "Draft a one-page summary and save it as a markdown file." | Produces a downloadable `.md` file. |
 | **Save pages to ask later** | "Save this page to a knowledge base called research." then "#research what did they say about pricing?" | Stores on-device; answers with citations. |
 | **Use a tab group as a source** | After it opens several tabs: "Summarize the Wolf group." | Reads every tab in that named group. |
 | **Combine data with documents** | "Which projects went over budget, and what do their status reports say?" | Queries the loaded dataset for the exact answer, then searches saved pages for matching narrative, and cites both. |
@@ -948,8 +883,8 @@ sitting in storage as readable text.
 6. For on-device protection of your key and history, enable the **Encryption
    vault** (§6) — and record the passphrase somewhere safe, since there is no
    way to recover encrypted data without it.
-7. Review the **Audit** page (§6) if you want to confirm exactly what an
-   unattended or long-running job did, and under which policy rule.
+7. Review the **Audit** page (§6) if you want to confirm exactly what the
+   agent did, and under which policy rule.
 
 ---
 
@@ -1100,8 +1035,8 @@ Edge) version 116+.
 | Ask about the current page | Type a question → **Enter** |
 | Research / multi-tab | `/research …` or "compare my open tabs" |
 | Insert a bookmark / knowledge base / skill | `@` / `#` / `/` in the composer |
-| Save a page to ask later | Toolbar → name → **Add tab** / **Add group** |
-| Start fresh (keep history) | Header **New Chat** button |
+| Save a page to ask later | Knowledge-base bar → pick or type a name → **+ Page** / **+ Tab group** |
+| Start fresh (keep history) | Header **New chat** (pencil) button |
 | Save conversation to a file | Header **⋯ More** → Save conversation |
 | Find a past conversation | Header **clock** (History) → search / sort / labels |
 | Change text size / language | **⋯ More** → `A− 100% A+` / Workspace → Settings |
@@ -1120,7 +1055,7 @@ Edge) version 116+.
 
 | Setting | Workspace page |
 |---|---|
-| Endpoint, key, model, Azure version, image key | **Models** |
+| Endpoint, key, model, Azure version | **Models** |
 | Behaviour, temperature, max tokens, custom instructions, embeddings, transcription, SharePoint, Graph | **Models → Advanced** |
 | Skills & app playbooks | **Skills** |
 | Known sites & tool servers | **Tools** |
@@ -1182,7 +1117,7 @@ state-changing step.
   with reduced-motion-aware pulse ✅ (`types.ts`, `styles.css`)
 - Composer with Enter-to-send, `@` bookmark / `#` knowledge-base / `/` skill
   menus ✅ (`ChatPanel.tsx`)
-- Markdown answers with Copy, source-citation block, data-export and Word
+- Markdown answers with Copy, source-citation block, data-export and file
   download cards ✅ (`ChatPanel.tsx`, `Markdown.tsx`)
 - New chat (keeps history), save conversation as HTML ✅ (`Sidebar.tsx`,
   `conversationExport.ts`)
@@ -1230,9 +1165,9 @@ state-changing step.
 
 **Input/output**
 - Voice prompts via `/audio/transcriptions` ✅ (`ChatPanel.tsx`, `llmProvider.ts`)
-- Page snapshots (downscaled JPEG) + full-page capture ✅ (`TabContextPanel.tsx`)
-- PDF, Office, and video-caption reading ✅ (`schemas.ts`, `offscreen/docGen.ts`)
-- CSV/JSON export, `.docx` generation ✅ (`ChatPanel.tsx`, `docGen.ts`)
+- Page snapshots (downscaled JPEG) + full-page capture ✅ (`ChatPanel.tsx`)
+- PDF, Office, and video-caption reading ✅ (`schemas.ts`, `offscreen/`)
+- CSV/JSON export and text-file creation ✅ (`ChatPanel.tsx`)
 
 **History & data**
 - Auto-saved conversations; search, sort, colored labels & filter ✅
@@ -1242,20 +1177,7 @@ state-changing step.
   optional key/conversations ✅ (`BackupRestoreSection.tsx`)
 
 **Agent platform & governance**
-- **Scheduled tasks** — run a prompt later or on a cadence (once/daily/weekly/
-  every-N-minutes), with inline edit/reschedule, pause/resume, run history, and
-  a completion notification ✅ (`scheduler.ts`, `AutomationsPage.tsx`)
-- **Event triggers** — run a skill unattended when you open a matching site,
-  with cooldown ✅ (`eventTriggers.ts`, `automation.ts`)
-- **Deep research jobs** — durable, alarm-driven background research that
-  survives service-worker eviction, checkpoints its frontier, and ends in a
-  cited report saved to Products; Jobs console with pause/resume/cancel/progress
-  ✅ (`jobs.ts`, `jobStore.ts`, `jobEngine.ts`, `researchJob.ts`, `JobsPage.tsx`)
-- **Products** — files unattended runs generate (Word/PowerPoint/reports),
-  OPFS-backed, with download/delete and backup round-trip ✅ (`ProductsPage.tsx`,
-  `productStore.ts`)
-- **Policy engine** — deny-by-default action-class model behind every approval;
-  unattended runs are read-only ✅ (`policy.ts`)
+- **Policy engine** — deny-by-default action-class model behind every approval ✅ (`policy.ts`)
 - **Audit log** — append-only, digests-only record of every policy decision,
   approval, and tool call, one log per conversation ✅ (`audit.ts`,
   `auditLog.ts`, `AuditPage.tsx`)
@@ -1306,12 +1228,7 @@ approval each time.** Memory tools appear only when Memory is enabled.
 **External & in-page tools:** `sharepoint_search`, `list_mcp_tools`,
 `call_mcp_tool` 🔒, `list_webmcp_tools`, `call_webmcp_tool` 🔒, `draft_email` 🔒.
 
-**Producing output:** `export_data` (CSV/JSON), `create_word_document` (.docx),
-`create_powerpoint` (.pptx), `create_image`, `create_file`.
-
-**Automations & jobs:** `schedule_task` 🔒, `list_scheduled_tasks`,
-`cancel_scheduled_task` 🔒, `start_research_job` 🔒 (starts a durable background
-research job — see §5.14).
+**Producing output:** `export_data` (CSV/JSON), `create_file`.
 
 **Agent meta:** `set_plan`, `update_plan`, `record_finding`, `use_skill`,
 `save_app_playbook` 🔒, `save_as_skill` 🔒.

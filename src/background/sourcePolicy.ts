@@ -26,7 +26,6 @@ export const EXTERNAL_SOURCE_TOOLS: ReadonlySet<string> = new Set([
   'list_webmcp_tools',
   'call_webmcp_tool',
   'run_subtasks',
-  'start_research_job',
 ]);
 
 export function normalizeRepoName(name: string): string {

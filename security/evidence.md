@@ -100,7 +100,7 @@ endpoint; there is no field-level redaction. Pair with SC-7(5) (endpoint allow-l
 
 **Per-tab scope.** A tool that takes a `tabId` (reads such as `get_tab_content`, and page actions) needs
 approval on a tab the user hasn't shared with the conversation — not the active tab, not in its tab
-group or the shared tab context, and not opened by the agent — and is denied in unattended runs
+group or the shared tab context, and not opened by the agent
 (`unsharedTab` in `executeToolCall`). This closes reading every tab one by one around the
 `get_all_tab_contents` gate. An approved tab stays usable for the rest of that conversation.
 
@@ -221,8 +221,8 @@ const perAttempt = opts.signal
   : AbortSignal.timeout(LLM_TIMEOUT_MS);
 const res = await makeRequest(perAttempt);
 ```
-**Caveat (documented):** `http://` is permitted for local endpoints and the optional CORS proxy
-(`word-addin/proxy.mjs`, README). **Residual:** confirm http is constrained to loopback; TLS is not
+**Caveat (documented):** `http://` is permitted for local endpoints
+(README). **Residual:** confirm http is constrained to loopback; TLS is not
 *enforced* in code for remote URLs.
 
 ### SC-18 — Mobile Code — ✅ Implemented
@@ -294,10 +294,10 @@ Restricted-URL refusal (above) blocks a class of injected navigation. Added cont
   instructions (`src/shared/untrustedContent.ts`).
 - **Outbound-URL provenance.** `navigate`/`open_url`/`read_pdf`/`read_office_document` open a URL without
   asking only if it came from the user, from link fields of browser/web tool results, or a registered site;
-  a URL the model composed needs approval and is refused in unattended runs and subtasks
+  a URL the model composed needs approval and is refused in subtasks
   (`src/shared/urlProvenance.ts`). Echoes of the model's own search queries are never trusted.
 - **Other outbound channels.** `fill_input` is approval-gated; MCP calls resolve only registered servers or
-  URLs the user typed; research jobs read only tabs they opened.
+  URLs the user typed.
 **Residual:** markers reduce but cannot eliminate injection, and there is no automated detection of
 injected instructions; a URL chosen from many pre-existing page links remains a low-bandwidth channel.
 Verify via CA-8 red-teaming.
@@ -350,7 +350,7 @@ const tools = memoryEnabled ? [...TOOL_DEFINITIONS, ...MEMORY_TOOL_DEFINITIONS] 
 
 ### CM-8 — Component Inventory — ✅ Implemented
 Bundled components are pinned in `package.json` / `package-lock.json` (e.g., `marked`,
-`dompurify`, `pdfjs-dist`, `docx`, `fflate`, `preact`).
+`dompurify`, `pdfjs-dist`, `fflate`, `preact`).
 
 ### CM-5 — Access Restrictions for Change — ⚠️ Partial (Git/PR history; no enforced gate evidenced).
 
@@ -396,13 +396,13 @@ Memory delete + repo doc delete exist similarly; **Screenshot:** `docs/usability
 **Residual:** OPFS repo blobs and uninstall residue should be verified for complete erasure.
 
 ### MP-5 — Media Transport — ⚠️ Partial
-Backup export is a plaintext JSON bundle (`src/shared/backupFormat.ts`). By default it carries no
+Backup export is a plaintext JSON bundle (`src/shared/backupRestore.ts`). By default it carries no
 credentials (IA-5); it still contains PII (memory, conversations) and is not encrypted at export.
 **Residual = SC-28.**
 
 ### CP-9 / CP-10 — Backup & Recovery — ✅ Implemented
 Export/import round-trips the full state (settings, skills, sites, memory, repositories); validated by
-`parseBackup` (`src/shared/backupFormat.ts`) and the backup/restore UI.
+`planRestore` (`src/shared/backupRestore.ts`) and the backup/restore UI.
 
 ### CA-2 / CA-3 / CA-7 / CA-8 — 📋 Process
 A `security-review` skill and this package support assessment, but penetration test / interconnection
@@ -427,6 +427,9 @@ the model/MCP/tiles) are still required for use with personal information.
 Regression tests: `src/security/reviewHardening.test.ts`.
 
 **Fixed**
+
+> Rows that mention scheduled tasks, research jobs, unattended runs, PowerPoint generation or the Word
+> add-in record fixes to features that have since been removed from the product; they are kept as history.
 
 | Area | Was | Now |
 |---|---|---|

@@ -1,6 +1,6 @@
 // Lexical (keyword) ranking for the on-device RAG store — the BM25 half of
 // hybrid search. Pure functions, no chrome.* / OPFS / DOM, mirroring
-// vectorSearch.ts so the offscreen repo store and the Word add-in can share it.
+// vectorSearch.ts so it is unit-testable outside the offscreen repo store.
 //
 // Semantic (dense vector) search excels at meaning but can miss exact tokens —
 // part numbers, identifiers, surnames, codes. BM25 over the same chunk text

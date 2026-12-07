@@ -17,13 +17,12 @@ function base(overrides: Partial<PolicyInput> = {}): PolicyInput {
   return {
     tool: 'x',
     actionClass: 'read',
-    attended: true,
     sessionApprovedTools: EMPTY,
     ...overrides,
   };
 }
 
-describe('evaluatePolicy — attended', () => {
+describe('evaluatePolicy', () => {
   it('allows plain reads', () => {
     expect(evaluatePolicy(base({ actionClass: 'read' })).kind).toBe('allow');
   });
@@ -40,7 +39,7 @@ describe('evaluatePolicy — attended', () => {
     },
   );
 
-  it('always denies financial/legal, even attended', () => {
+  it('always denies financial/legal, in every context', () => {
     const d = evaluatePolicy(base({ actionClass: 'financial_legal' }));
     expect(d).toEqual({ kind: 'deny', rule: 'financial_legal_disabled' });
   });
@@ -116,27 +115,6 @@ describe('sessionApprovalKey', () => {
   });
 });
 
-describe('evaluatePolicy — unattended', () => {
-  it('allows a plain read', () => {
-    expect(evaluatePolicy(base({ attended: false, actionClass: 'read' })).kind).toBe('allow');
-  });
-
-  it('denies any non-read action', () => {
-    const d = evaluatePolicy(base({ attended: false, actionClass: 'external_comms' }));
-    expect(d).toEqual({ kind: 'deny', rule: 'unattended_requires_approval' });
-  });
-
-  it('denies an unattended-blocked tool even if read', () => {
-    const d = evaluatePolicy(base({ attended: false, actionClass: 'read', tool: 'x', unattendedBlockedTools: new Set(['x']) }));
-    expect(d).toEqual({ kind: 'deny', rule: 'unattended_blocked' });
-  });
-
-  it('denies a low-trust capability read (cannot prompt when unattended)', () => {
-    const d = evaluatePolicy(base({ attended: false, actionClass: 'read', capabilityKind: 'mcp', trustLevel: 'public' }));
-    expect(d).toEqual({ kind: 'deny', rule: 'unattended_low_trust_capability' });
-  });
-});
-
 describe('classifyTool', () => {
   it('uses the explicit table where present', () => {
     expect(classifyTool('submit_form', READ_ONLY)).toBe('external_comms');
@@ -166,13 +144,6 @@ describe('classifyTool', () => {
     for (const tool of ['add_to_repo', 'save_memory', 'update_memory', 'delete_memory']) {
       const d = evaluatePolicy(base({ tool, actionClass: classifyTool(tool, READ_ONLY) }));
       expect(d.kind, `${tool} should be allowed without approval`).toBe('allow');
-    }
-  });
-
-  it('lets local file generators run unattended (their output goes to Products)', () => {
-    for (const tool of ['create_file', 'create_word_document', 'create_powerpoint']) {
-      const d = evaluatePolicy(base({ tool, actionClass: classifyTool(tool, READ_ONLY_TOOLS), attended: false }));
-      expect(d.kind, `${tool} should run unattended`).toBe('allow');
     }
   });
 

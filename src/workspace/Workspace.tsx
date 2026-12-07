@@ -4,7 +4,6 @@ import type { AgentStatus, ChatMessageView, DataExport, FileArtifact, PlanView }
 import { CapabilitiesSection } from '../sidebar/CapabilitiesSection';
 import { SkillsSection } from '../sidebar/SkillsSection';
 import { useT } from '../sidebar/i18n';
-import { AutomationsPage } from './AutomationsPage';
 import { ConsoleSettingsPage } from './ConsoleSettingsPage';
 import { ModelProfilesSection } from './ModelProfilesSection';
 import { ModelSection } from './ModelSection';
@@ -15,13 +14,11 @@ import { DataViewer } from './DataViewer';
 import { ImageViewer } from './ImageViewer';
 import { MemoryPage } from './MemoryPage';
 import { MemorySection } from '../sidebar/MemorySection';
-import { ProductsPage } from './ProductsPage';
 import { ProjectsPage } from './ProjectsPage';
 import { AuditPage } from './AuditPage';
-import { JobsPage } from './JobsPage';
 
-type WorkspaceView = 'chat' | 'projects' | 'tools' | 'skills' | 'models' | 'memory' | 'automations' | 'jobs' | 'products' | 'audit' | 'data' | 'image' | 'settings';
-const VALID_VIEWS: WorkspaceView[] = ['chat', 'projects', 'tools', 'skills', 'models', 'memory', 'automations', 'jobs', 'products', 'audit', 'data', 'image', 'settings'];
+type WorkspaceView = 'chat' | 'projects' | 'tools' | 'skills' | 'models' | 'memory' | 'audit' | 'data' | 'image' | 'settings';
+const VALID_VIEWS: WorkspaceView[] = ['chat', 'projects', 'tools', 'skills', 'models', 'memory', 'audit', 'data', 'image', 'settings'];
 
 function initialView(): WorkspaceView {
   const fromHash = location.hash.slice(1) as WorkspaceView;
@@ -139,12 +136,6 @@ export function Workspace() {
             <MemoryPage />
           </div>
         );
-      case 'automations':
-        return <AutomationsPage />;
-      case 'jobs':
-        return <JobsPage />;
-      case 'products':
-        return <ProductsPage />;
       case 'audit':
         return <AuditPage />;
       case 'settings':
@@ -212,13 +203,15 @@ export function Workspace() {
 
   return (
     <div class="ws-root">
-      <header class="ws-header glass-surface">
+      <header class="ws-header">
         <span class="ws-title">CANChat Agent</span>
         <nav class="ws-nav" aria-label="CANChat Agent">
           <div class="ws-nav-group" role="group" aria-label={t('workspace.nav.group.work')}>
             {navBtn('chat', t('workspace.nav.chat'))}
+            <button class="ws-nav-btn" onClick={() => { location.href = chrome.runtime.getURL('notebooks.html'); }}>
+              {t('workspace.nav.knowledge')}
+            </button>
             {navBtn('projects', t('workspace.nav.projects'))}
-            {navBtn('products', t('workspace.nav.products'))}
             {displayExport && navBtn('data', `${t('workspace.nav.data')}${exports.length > 1 ? ` (${exports.length})` : ''}`)}
             {focusedImage && navBtn('image', t('workspace.nav.image'))}
           </div>
@@ -226,8 +219,6 @@ export function Workspace() {
             {navBtn('memory', memoryToReview > 0 ? `${t('workspace.nav.memory')} (${memoryToReview})` : t('workspace.nav.memory'))}
             {navBtn('skills', t('workspace.nav.skills'))}
             {navBtn('tools', t('workspace.nav.tools'))}
-            {navBtn('automations', t('workspace.nav.automations'))}
-            {navBtn('jobs', t('workspace.nav.jobs'))}
           </div>
           <div class="ws-nav-group" role="group" aria-label={t('workspace.nav.group.admin')}>
             {navBtn('models', t('workspace.nav.models'))}
@@ -247,8 +238,8 @@ export function Workspace() {
         </div>
       )}
       <div class="ws-body">
-        {/* The sidebar is chat context for every view and isn't useful on dedicated pages. */}
-        {view !== 'data' && view !== 'image' && (
+        {/* The chat column belongs to the Chat view; management pages get the full width. */}
+        {view === 'chat' && (
           <aside class="ws-sidebar">
             <div class="ws-message-list">
               {messages.length === 0 && <p class="ws-message-empty">{t('workspace.chat.noMessages')}</p>}

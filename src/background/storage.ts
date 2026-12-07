@@ -322,6 +322,26 @@ export async function migrateLegacySites(): Promise<void> {
   await chrome.storage.local.set({ [CAPABILITIES_KEY]: await sealCapabilities(migrated) });
 }
 
+/**
+ * Tidy up after features that no longer exist (scheduled tasks, research jobs,
+ * image generation). Clears their alarms so nothing wakes the worker for them,
+ * and drops the image-provider key so a secret no screen shows any more does
+ * not linger in settings or backups. Their saved data is left where it is.
+ */
+export async function cleanUpRemovedFeatures(): Promise<void> {
+  const alarms = await chrome.alarms.getAll();
+  await Promise.all(
+    alarms
+      .filter((a) => a.name.startsWith('scheduled_task:') || a.name.startsWith('job:'))
+      .map((a) => chrome.alarms.clear(a.name)),
+  );
+  const { [SETTINGS_KEY]: stored } = await chrome.storage.local.get(SETTINGS_KEY);
+  if (stored && typeof stored === 'object' && 'ideogramApiKey' in stored) {
+    const { ideogramApiKey: _removed, ...rest } = stored as Record<string, unknown>;
+    await chrome.storage.local.set({ [SETTINGS_KEY]: rest });
+  }
+}
+
 // --- Auth token storage (session-scoped, cleared on SW restart) ---------------
 
 const AUTH_TOKENS_KEY = 'ba_auth_tokens';

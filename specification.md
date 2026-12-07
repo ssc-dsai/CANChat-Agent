@@ -49,8 +49,6 @@ tool name, a default), it is stated exactly.
 - **Markdown:** `marked` + `dompurify` (render assistant messages safely).
 - **PDF:** `pdfjs-dist` v6 (runs in the offscreen document; worker emitted as an asset).
 - **Office (OOXML):** `fflate` (~8KB, pure JS — unzip `.docx`/`.pptx`/`.xlsx`) + `DOMParser`, in the offscreen document.
-- **Document generation:** `docx` (build `.docx` from Markdown) and `pptxgenjs`
-  (build `.pptx` from a slide spec), both **lazy-imported in the offscreen document**.
 - **Runtime/tasks:** **mise** pins Node 26 and exposes tasks:
   `mise run install` (npm install), `mise run build`, `mise run typecheck` (`tsc --noEmit`),
   `mise run test`.
@@ -60,8 +58,7 @@ tool name, a default), it is stated exactly.
   Scripts: `test` (unit), `test:e2e` (builds then runs Playwright), `test:coverage`.
 - **Target:** Chromium ≥ 116 (side panel + offscreen APIs).
 
-Dependencies: `preact`, `marked`, `dompurify`, `pdfjs-dist`, `fflate`, `docx`,
-`pptxgenjs`. Dev: `vite`, `@preact/preset-vite`, `typescript`, `@types/chrome`,
+Dependencies: `preact`, `marked`, `dompurify`, `pdfjs-dist`, `fflate`. Dev: `vite`, `@preact/preset-vite`, `typescript`, `@types/chrome`,
 `vitest`, `@vitest/coverage-v8`, `@playwright/test`, `jsdom`, `knip`.
 
 ---
@@ -103,7 +100,7 @@ Permission roles: `sidePanel` (UI surface) · `tabs`/`activeTab`/`scripting`
 (read & drive pages) · `search` (default search engine) · `bookmarks` (@-mention
 picker) · `storage` (settings/skills/memory) · `offscreen` (pdf.js + RAG engine) ·
 `tabGroups` (per-conversation groups) · `unlimitedStorage` (OPFS vector store not
-evicted) · `downloads` (deliver generated `.docx`/`.pptx`/CSV artifacts) ·
+evicted) · `downloads` (deliver generated text/CSV/JSON artifacts) ·
 `<all_urls>` (read any page, credentialed fetch for PDFs/SharePoint) · `cookies`
 (SharePoint/OneDrive file search over the signed-in session) · `identity`
 (`chrome.identity.launchWebAuthFlow` for the Microsoft Graph OAuth/PKCE flow behind
@@ -177,8 +174,6 @@ environment) — each talking to the worker over `chrome.runtime.sendMessage` wi
   the OPFS store and its unit tests.
 - `conversationMeta.ts` — `parseConversationMeta` (title+summary JSON) + preview/summary
   clipping for the History list.
-- `slides.ts` — `normalizeSlides(input)`: coerce the model's slide array into clean
-  `SlideSpec[]` for `create_powerpoint`.
 - `uploadFile.ts` — `classifyUpload(name, mime)`, `MAX_UPLOAD_BYTES`, `UPLOAD_ACCEPT`
   for the repo file-upload flow.
 - `capabilities.ts` — the **Capability Registry** model: `CapabilityRegistryEntry`
@@ -186,7 +181,7 @@ environment) — each talking to the worker over `chrome.runtime.sendMessage` wi
   `migrateSitesToCapabilities` (legacy `ba_sites` → registry), and `resolveAuth` /
   `isTrustedForAutoApproval` helpers used by the approval gate.
 - `labelColors.ts` — deterministic color assignment for conversation labels.
-- `backupFormat.ts` — validate/shape the Backup & Restore JSON bundle.
+- `backupRestore.ts` — validate/shape the Backup & Restore JSON bundle.
 - `skillImport.ts` — parse imported skill files. `curatedPlaybooks.ts` — seed app
   playbooks. `url.ts` — URL helpers (incl. `collectGroupUrls` for tab rehydration).
 
@@ -225,8 +220,7 @@ environment) — each talking to the worker over `chrome.runtime.sendMessage` wi
 - `fullPageCapture.ts` — `captureFullPage(tabId, maxFrames)`: scroll-and-snapshot
   loop producing downscaled JPEG frames for the vision model.
 - `offscreenClient.ts` — `ensureOffscreen` + wrappers: `extractPdf(url, maxChars?)`,
-  `extractOffice(url, maxChars?)`, `generateDocument(title, markdown)`,
-  `generatePresentation(title, slides)`, and
+  `extractOffice(url, maxChars?)`, and
   `repoAdd/repoSearch/repoList/repoDelete/repoDocs/repoDeleteDoc/repoExport/repoImport`.
 - `storage.ts` — `chrome.storage.local` helpers; settings, skills (seeded once),
   the **Capability Registry** (`getCapabilities` reads `ba_capabilities`, lazily
@@ -246,11 +240,8 @@ environment) — each talking to the worker over `chrome.runtime.sendMessage` wi
 
 **`src/offscreen/`**
 - `offscreen.ts` — pdf.js `extractPdf(url, maxChars?)`, OOXML `extractOffice(url,
-  maxChars?)` (fflate unzip → per-format XML text, incl. PPTX speaker notes), the
-  `generate_document`/`generate_presentation` handlers (lazy-import `docGen`/`pptGen`),
+  maxChars?)` (fflate unzip → per-format XML text, incl. PPTX speaker notes),
   and the `offscreen-repo` router into `repoStore`.
-- `docGen.ts` — `markdownToDocxBase64(title, markdown)` (lazy `docx`).
-- `pptGen.ts` — `slidesToPptxBase64(title, slides)` (lazy `pptxgenjs`).
 - `repoStore.ts` — the OPFS vector store (below).
 
 **`src/microphone/`** — `microphone.ts`: a hidden page that records a voice prompt
@@ -261,23 +252,20 @@ which imports both `../sidebar/styles.css` and `workspace.css` so pages built fr
 reused sidebar sections render styled): `Workspace.tsx` (shell + nav, mirrors the
 conversation state over the `Port`). Nav pages: **Chat** (composer, same as the side
 panel), **Projects** (`ProjectsPage.tsx` — full CRUD + active-project switch;
-see §9 *Projects*), **Knowledge** (`RepositoriesSection`, reused from the
-sidebar), **Memory** (`MemoryPage.tsx` — see §9), **Skills** (`SkillsSection`, reused), **Tools**
+see §9 *Projects*), **Knowledge bases** (a nav link to `notebooks.html` — `NotebooksWorkspace.tsx`),
+**Memory** (`MemoryPage.tsx` — see §9), **Skills** (`SkillsSection`, reused), **Tools**
 (`CapabilitiesSection`, reused, opened with `defaultOpen` so the console isn't a
 collapsed accordion on load), **Models** (`ModelSection.tsx` — the connection card
-(endpoint/key/model/Azure version/image key), `AdvancedSettingsSection.tsx` — the
+(endpoint/key/model/Azure version), `AdvancedSettingsSection.tsx` — the
 behaviour / generation / retrieval / connected-services groups, and
 `ModelProfilesSection.tsx` below them for named alternate-endpoint profiles and
 role routing; see §9 *Model orchestration*. Both settings sections share the
 `SettingsControls.tsx` Group/Toggle card chrome and **patch-save** — each save
 re-reads `ba_settings` and merges only its own fields, so one section's save
 can't revert the other's),
-**Automations** (`AutomationsPage.tsx` — scheduled tasks and
-event triggers; see §9 *Agent platform*),
-**Products** (`ProductsPage.tsx` — files those runs generate, OPFS-backed;
-see §9 *Agent platform*), **Data**
+**Data**
 (`DataViewer.tsx`, over `export_data` results), **Image** (`ImageViewer.tsx`, full-size
-generated images), and **Settings** (`ConsoleSettingsPage.tsx` — language switcher,
+snapshots), and **Settings** (`ConsoleSettingsPage.tsx` — language switcher,
 the App playbook library index URL, + reused `BackupRestoreSection`, also opened
 with `defaultOpen`). The reused sidebar sections (`CapabilitiesSection`,
 `BackupRestoreSection`) take an optional `defaultOpen` prop so the same component
@@ -289,16 +277,16 @@ and its gear opens `workspace.html#settings` (the no-model banner and onboarding
 `chrome.storage.onChanged` since there is no overlay close event.
 
 **`src/sidebar/`** — `main.tsx` (bootstrap + UI scale), `Sidebar.tsx` (shell,
-header, text-size control, **Undo** + **History** controls), `ChatPanel.tsx` (composer,
-drag-drop + 📎 attach, document download cards), `Markdown.tsx`, `PlanPanel.tsx`,
-`ToolActivityPanel.tsx`, `TabContextPanel.tsx` (context + snapshot/OCR + repo
-capture), `ConversationsScreen.tsx` (the **History** list with title+summary, labels,
+header, text-size control, **Undo** + **History** controls), `ChatPanel.tsx` (one-box composer with
+Snapshot / full-page capture / mic / Send-or-Stop actions, drag-drop, file download cards), `Markdown.tsx`, `PlanPanel.tsx`,
+`ToolActivityPanel.tsx`, `TabContextPanel.tsx` (the knowledge-base bar: repo capture, file upload,
+and the list of pages the agent has read), `ConversationsScreen.tsx` (the **History** list with title+summary, labels,
 load/delete/import/export), `OnboardingScreen.tsx` (first-run setup),
 `OverflowMenu.tsx` (the header's accessible "More" menu),
 the settings sub-sections (rendered by Workspace pages) `CapabilitiesSection.tsx`
 (the Capability Registry editor; supersedes `KnownSitesSection.tsx`),
 `SkillsSection.tsx`,
-`MemorySection.tsx`, `RepositoriesSection.tsx`, `BackupRestoreSection.tsx`,
+`MemorySection.tsx`, `BackupRestoreSection.tsx`,
 `ProjectSwitcher.tsx` (compact active-project dropdown in the header), the shared
 `RepoUpload.tsx` + `UploadBanner.tsx` uploader and `LabelPicker.tsx`; helpers
 `repoUploadClient.ts`, `conversationExport.ts`, `download.ts`, `links.ts`,
@@ -357,7 +345,7 @@ A turn-based loop over the OpenAI chat API with tool calling.
    - **Answer verification** (`verifyAnswers`) — one critic pass over the draft; on a
      `revise` verdict it loops once with the issues, else finalizes.
 6. **Final answer** rendered as Markdown with a `Source tabs:` list of numbered
-   full-URL links when the answer draws on pages. Generated files (`.docx`/`.pptx`/CSV)
+   full-URL links when the answer draws on pages. Generated files (text/CSV/JSON)
    are attached as **download cards** (`FileArtifact`).
 7. **Automatic lessons** (`maybeLearnLesson`, fire-and-forget after every settled
    turn, gated on `getMemoryEnabled()`): only runs for tasks worth learning from —
@@ -398,26 +386,18 @@ A turn-based loop over the OpenAI chat API with tool calling.
 - `APPROVAL_REQUIRED` = `click_element`, `fill_input`, `submit_form`,
   `run_javascript`, `press_keys`, `click_at`, `drag`, `save_app_playbook`,
   `save_as_skill`, `get_all_tab_contents`, `call_mcp_tool`, `call_webmcp_tool`,
-  `draft_email`, `schedule_task`, `cancel_scheduled_task`. Each takes a required
+  `draft_email`. Each takes a required
   `reason` string (plain language, user-facing).
 - `READ_ONLY_TOOLS` (safe to run in parallel) = `list_tabs`, `get_active_tab`,
   `get_tab_content`, `get_element_map`, `detect_auth_state`, `wait_for_element`,
   `search_known_sites`, `list_mcp_tools`, `list_webmcp_tools`, `sharepoint_search`,
   `microsoft365_search`, `read_tab_group`, `search_repo`, `list_repos`, `use_skill`, `set_plan`,
-  `update_plan`, `record_finding`, `export_data`, `create_word_document`, `read_pdf`,
+  `update_plan`, `record_finding`, `export_data`, `create_file`, `read_pdf`,
   `read_office_document`, `get_video_transcript`, `read_app_content`, and
   `query_pointer_target`.
 - Everything else (e.g. `navigate`, `open_url`, `search_web`, `capture_full_page`,
-  `add_to_repo`, `create_powerpoint`, memory tools) is stateful-but-benign:
-  sequential, no approval card. (The `create_*` tools act on the extension's own
-  sandboxed surfaces — not the user's session — so they are non-gated.)
-- `UNATTENDED_BLOCKED_TOOLS` — a narrower gate than `APPROVAL_REQUIRED`, checked
-  separately in `executeToolCall` before the normal approval logic: tools listed
-  here stay frictionless in attended chat but are refused outright
-  (`this.unattendedApprovalBlocked = true`, same signal as a denied approval)
-  when `this.unattended` is true. Currently **empty** — its former sole member,
-  `query_data`, left with the DuckDB engine's removal — and kept as the gate for
-  any future tool with the same "fine attended, not fine silent" shape.
+  `add_to_repo`, memory tools) is stateful-but-benign:
+  sequential, no approval card.
 
 ---
 
@@ -542,10 +522,9 @@ Each is a JSON-schema function the model can call. Grouped by purpose.
 
 **Document generation** (output a downloadable file as a `FileArtifact` card — the
 sandbox can't write back in place, so creation is delivered as a download)
-- `create_word_document {title, markdown, filename?}` — render Markdown to a `.docx`
-  via the offscreen `docx` generator. (Read-only: builds a fresh artifact.)
-- `create_powerpoint {title, slides:[{title,bullets[],notes}], filename?}` — build a
-  `.pptx` from a structured slide spec via the offscreen `pptxgenjs` generator.
+- `create_file {filename, content}` — a plain-text file (`.txt`, `.md`, `.csv`, `.json`
+  and similar; any other extension gets `.txt` appended). (Read-only: builds a fresh
+  artifact.)
 
 **Knowledge & output**
 - `save_app_playbook {origin, name, description, content, reason}` — persist a
@@ -881,7 +860,7 @@ Backup/Restore fallback for one release.
   triggers a cheap full rebuild rather than data loss.
 - **Reflection** — `AgentRuntime.reflectMemories` fires after every settled
   turn (alongside the existing `maybeLearnLesson`, same trigger conditions): one
-  plain `complete()` call (no tools — unattended-safe) extracts durable
+  plain `complete()` call (no tools) extracts durable
   knowledge from the turn as strict JSON (`parseReflection`); an empty result
   is the common case. Two kinds of memory count: facts about the user, and —
   when a page was read this turn via `get_tab_content`/`read_app_content` and
@@ -1046,99 +1025,6 @@ instead of waiting for the task to end and clicking a button. Re-packaging
 an already-saved same-name skill patch-bumps its version
 (`bumpSkillVersion`) rather than leaving it untracked or duplicating it.
 
-**Agent platform: scheduled tasks, workflows, and event triggers**
-(`background/scheduler.ts`, `background/automation.ts`,
-`shared/scheduledTasks.ts`, `shared/workflows.ts`, `shared/eventTriggers.ts`).
-Three ways to run a task without the user driving it turn by turn, all
-funneling through the same unattended path — `AgentRuntime.runScheduledTask`
-(`unattended = true`, so any state-changing tool call returns `needs_approval`
-instead of running silently; the existing unattended-approval gate is
-untouched by any of this):
-- **Scheduled tasks** (pre-existing since an earlier phase, previously
-  tool-only with **no management UI at all** — a real gap closed here). A
-  `ScheduledTask {title, prompt, recurrence, nextRunAt}` created via the
-  agent's own `schedule_task`/`cancel_scheduled_task` tools, driven by
-  `chrome.alarms` (one alarm per task, named `scheduled_task:<id>`,
-  reconciled on install/settings-change so MV3 eviction never loses a
-  schedule), with a capped `ScheduledRun[]` history
-  (`getScheduledRuns`/100-entry cap) per run.
-  **Delivery, since no sidebar is typically open when an alarm fires**: a
-  `chrome.notifications` completion notification (`notifyRunComplete`, message
-  text pulled out as pure `buildRunNotificationMessage` for testability;
-  degrades to a no-op if the `notifications` permission/API is unavailable)
-  fires on every run, clicking it opens the Automations page; any
-  `FileArtifact` produced (e.g. `create_powerpoint`) is saved into the durable
-  **Products** store (`AgentRuntime.pushChat` → `productSave`, only when
-  `this.unattended` — an attended turn still uses the click-to-download card,
-  unchanged) rather than either only rendering as a card no one is present to
-  click, or firing an OS download prompt per run (a real annoyance once
-  several jobs are scheduled); `runScheduledTask`'s return value carries
-  `conversationId` and `fileArtifactNames`, threaded into
-  `ScheduledRun`/`TriggerRun` and shown in full (not truncated to a hover
-  tooltip) on the Automations page.
-- **Products** (`offscreen/productStore.ts`, `shared/messages.ts`
-  `ProductRequest`/`ProductMeta`) — an OPFS-backed store for files unattended
-  runs generate, mirroring `repoStore.ts`'s pattern (offscreen-document-only;
-  the service worker reaches it via `offscreenClient.ts`'s
-  `productSave`/`productList`/`productGet`/`productDelete` → `target:
-  'offscreen-product'` messages) but laid out one self-contained item per
-  directory (`products/<id>/{meta.json, blob}`) rather than
-  `repoStore.ts`'s single shared corpus. Each
-  `ProductMeta {id, filename, mimeType, createdAt, sizeBytes, sourceTitle?,
-  conversationId?}` is retrievable by id (base64 round-trip through the same
-  bridge) and listed newest-first. UI: `src/workspace/ProductsPage.tsx` — a
-  flat list (filename, timestamp, size, source task/trigger name) with
-  Download (via the existing `saveFile` Save-As flow) and Delete per row; no
-  expiry, capacity, or auto-pruning — deletion is manual. Included in
-  **Backup & Restore** (`sidebar/BackupRestoreSection.tsx`), mirroring repos:
-  `productExportAll`/`productImportAll` (base64-encoded blobs) round-trip
-  through `products_export`/`products_import` messages and an `ExportedProduct
-  {meta, dataB64}` array in the backup JSON, overwriting any product with the
-  same id on restore.
-- **Workflows** (`shared/workflows.ts` `Workflow {name, skillNames[]}`) — a
-  named, ordered chain of *existing* skills. Running one is not a new
-  execution engine: `buildWorkflowPrompt` just writes an explicit
-  numbered instruction ("call `use_skill` for X, finish it, then Y, then
-  Z…") and hands that to the normal loop, so a workflow is a saved shortcut
-  through tools the agent already has, not a new capability.
-  *As-built: the Workflows management UI has been removed from the Automations
-  tab (a saved skill-chain proved to overlap with just invoking skills in
-  order). The engine, storage, and `workflow_*` messages remain for
-  backward-compatibility with any workflow already stored, but there is no
-  longer a UI to create or edit them, and event triggers are skill-only (below).*
-- **Event triggers** (`shared/eventTriggers.ts` `EventTrigger {hostPattern,
-  target: skill|workflow, cooldownMinutes}`) — "when I open a page on this
-  site, run this unattended." Firing is driven by a single top-level
-  `chrome.tabs.onUpdated` listener in `serviceWorker.ts` (registered
-  synchronously so MV3 eviction can't lose it) that calls
-  `automation.maybeFireEventTriggers(url, runtime)`: matches enabled
-  triggers by hostname (`hostMatches` — subdomain-aware, the same rule an
-  app playbook's origin uses) and cooldown (`isInCooldown`, default 60
-  minutes), skips entirely when `runtime.isRunning()` (never interrupts or
-  interleaves with the user's own task — retried on the next matching
-  navigation), and fires strictly one at a time (each `fireTrigger` call is
-  awaited to completion before considering the next candidate). A
-  `TriggerRun[]` history mirrors `ScheduledRun` (own 100-entry cap). Costs
-  nothing per navigation beyond one empty storage read when no triggers are
-  configured.
-
-UI: `src/workspace/AutomationsPage.tsx` — the first-ever view into scheduled
-tasks (list, edit/reschedule, pause/resume, delete, recent runs) alongside
-Event trigger CRUD (site, target skill, cooldown, recent runs). Scheduled tasks
-also support inline edit + reschedule. RuntimeRequests (`scheduled_tasks_get`,
-`scheduled_task_set_enabled`, `scheduled_task_update`, `event_trigger_create`,
-etc., `serviceWorker.ts`) mirror
-the established one-shot-message pattern used throughout (Projects, memory
-graph, repos).
-
-**Explainability, scoped down.** A dedicated "explainability page" surfacing
-findings/approval-reasons/memory-provenance in one place was in the original
-plan for this phase but folded into the Automations page's run history
-(status/summary/error per run, and each run's originating task/trigger/
-workflow) rather than built as a separate page — the existing
-`ToolActivityPanel` (per-conversation) and Memory page (per-fact provenance)
-already cover the rest without duplicating them here.
-
 **Auth auto-pause.** When page extraction detects a login wall, the task pauses,
 the panel shows a sign-in notice, and resuming re-fetches the page.
 
@@ -1166,16 +1052,15 @@ against already-open tabs, capped), so a resumed thread can be queried again.
 **File upload into repositories.** Besides ingesting tabs, the user can upload files
 (`.pdf/.docx/.pptx/.xlsx/.txt/.md/.csv`, capped at `MAX_UPLOAD_BYTES`) straight into a
 repo. The shared `RepoUpload.tsx` (a reveal-on-demand, vertically-stacked card with a
-drop zone + repo picker) appears both in **Workspace → Knowledge** and in the
-**composer** (drag-drop onto the panel or the 📎 attach button). Files cross to the
+drop zone + repo picker) appears both on the **Knowledge bases** page and in the
+**composer** (drag-drop onto the panel or the knowledge-base bar's **+ Files** button). Files cross to the
 worker as a `add_files_to_repo` request; text files send their text, PDF/Office send a
 base64 data URL the offscreen extractor parses; each runs through `ingestFile` →
 `storeText`. Per-file results drive a success **UploadBanner** (auto-clears on full
 success; stays open to show any skips).
 
-**Document & presentation generation.** `create_word_document` and `create_powerpoint`
-build a `.docx` / `.pptx` in the offscreen document (lazy `docx` / `pptxgenjs`) and
-deliver it as a downloadable `FileArtifact` card in chat. Generation only — the browser
+**File generation.** `create_file` and `export_data` deliver a plain-text or CSV/JSON
+file as a downloadable `FileArtifact` card in chat. Generation only — the browser
 sandbox cannot edit a source file in place.
 
 **Voice prompts.** A hidden microphone page records audio via `getUserMedia`; the
@@ -1189,9 +1074,9 @@ walks the user through setting a base URL / key / model before the chat is usabl
 (`chrome.tabs.create`) — a management console that mirrors conversation state
 over the same `Port` **and** is interactive: a **composer** sends `user_message`s like
 the side panel. Its nav gives management surfaces dedicated pages — Memory, Skills,
-Tools, Models, Automations, Products, Settings (language, playbook library, Backup & Restore) —
+Tools, Models, Audit, Settings (language, playbook library, Backup & Restore) —
 and panels too cramped for the side panel: a data/table viewer (`DataViewer`, over `export_data`
-results) and a full-size image viewer (`ImageViewer`).
+results) and a full-size image viewer (`ImageViewer`, for snapshots).
 
 Knowledge base management lives in its own dedicated **Notebooks Workspace** (`notebooks.html` / `NotebooksWorkspace.tsx`),
 accessed via the header's Knowledge icon or `#` composer mentions. It features a **Master-Detail NotebookLM layout**
@@ -1232,38 +1117,41 @@ folder in that order) and returns the top 20.
 ## 10. Side-panel UI (`src/sidebar/`)
 
 - **Header** (`Sidebar.tsx`): title + agent **status** (idle/thinking/acting/…),
-  prominent; a **History** button (opens `ConversationsScreen`); a **New Chat**
-  button that also aborts any running task; a **⋯ More** overflow menu
+  prominent; a **History** button (opens `ConversationsScreen`); a **New chat**
+  button that also aborts any running task; a **Knowledge bases** button (opens
+  `notebooks.html`); a **settings** (gear) button that opens the Workspace
+  (`workspace.html#settings`); and a **⋯ More** overflow menu
   (`OverflowMenu.tsx` — ARIA menu with roving focus, Escape/click-outside dismiss)
   holding the **text-size control** (A− / percentage-reset / A+, whole-panel CSS
   `zoom`, persisted in `localStorage`, applied before first paint to avoid flash;
   clicking it does not dismiss the menu), **Save conversation as HTML**, **Undo**
-  (disabled when nothing to undo or while running), and **Learn mode**; and a
-  **settings** (gear) button that opens the Workspace (`workspace.html#settings`).
+  (disabled when nothing to undo or while running), and **Learn mode**.
   The overflow menu exists so the brand title renders untruncated at the
   narrowest (~360px) panel width — guarded by `tests/e2e/header.spec.ts`.
 - **Chat** (`ChatPanel.tsx` + `Markdown.tsx`): Markdown via `marked` + `dompurify`;
   bold, small citations with full URLs; per-message **copy** button; image
   thumbnails for snapshots; CSV/JSON download chips for `export_data` and **download
-  cards** for generated `.docx`/`.pptx` (`FileArtifact`); a 📎 attach button and
+  cards** for generated text files (`FileArtifact`); the knowledge-base bar's **+ Files** button and
   panel-wide drag-drop that open the **`RepoUpload` card** (files go into a
-  knowledge base); a voice (🎤) prompt control when transcription is configured.
+  knowledge base); a voice (microphone) prompt control when transcription is configured.
 - **History** (`ConversationsScreen.tsx`): titled+summarized thread list with search,
   labels, and load / delete / clear-all / export / import.
 - **Plan panel** (`PlanPanel.tsx`): the live plan with per-step status.
 - **Tool activity** (`ToolActivityPanel.tsx`): a running log of tool calls and
   outcomes, including approvals (Approve/Deny inline).
-- **Tab-context bar** (`TabContextPanel.tsx`):
-  Snapshot, Snapshot Page, Refresh; a **repo capture** row — a repo-name box that is a
-  `<datalist>` dropdown of existing repos *and* accepts a new typed name, plus
-  **+ Tab** / **+ Group** buttons.
+- **Knowledge-base bar** (`TabContextPanel.tsx`): one row — a repo-name box that is a
+  `<datalist>` dropdown of existing repos *and* accepts a new typed name (last used
+  is remembered in `localStorage`), plus **+ Page** / **+ Tab group** / **+ Files**
+  buttons. Below it, only once the agent has pages in context, the list of pages it
+  has read (status dots, stale tags) with a **Refresh** link. Snapshot and full-page
+  capture are icon buttons in the composer's action row (`ChatPanel.tsx`).
 - **Settings**: the sidebar has no settings overlay — the gear opens the
   **Workspace**, where configuration is split across pages: **Models**
   (connection + the Advanced groups: behaviour, generation, retrieval,
   connected services), **Skills** (`SkillsSection.tsx`, incl. the **App
   playbook library** polling a configurable hosted index — `playbookIndexUrl`,
-  editable there and on the Workspace Settings page), **Knowledge**
-  (`RepositoriesSection.tsx`), **Tools** (`CapabilitiesSection.tsx`),
+  editable there and on the Workspace Settings page), **Knowledge bases**
+  (`NotebooksWorkspace.tsx`, its own page), **Tools** (`CapabilitiesSection.tsx`),
   **Memory** (`MemorySection.tsx` + `MemoryPage.tsx`), and **Settings**
   (language, playbook URL, `BackupRestoreSection.tsx`).
 - **Panel → worker** (`SidebarCommand`, over the `Port`): `user_message`
@@ -1287,9 +1175,7 @@ folder in that order) and returns the top 20.
   maxChars?}` → `ExtractPdfResponse {ok, text?, pageCount?, charCount?, truncated?,
   error?}`; `ExtractOfficeRequest {…, type:'extract_office', url, maxChars?}` →
   `ExtractOfficeResponse {ok, text?, format?, charCount?, truncated?, error?}`;
-  `GenerateDocumentRequest {…, type:'generate_document', format:'docx', title, markdown}`
-  and `GeneratePresentationRequest {…, type:'generate_presentation', title, slides}` →
-  `GenerateDocumentResponse {ok, dataBase64?, mimeType?, error?}`; the
+  the
   `RepoRequest` union on `target:'offscreen-repo'` → `RepoResponse {ok, result?, error?}`.
 
 The `approval_request` event additionally carries the sourcing capability's context
@@ -1337,7 +1223,7 @@ fields and drops empties on save. Other `chrome.storage.local` keys: `ba_capabil
 (automatic lessons, §5 step 7; cap 50), `mailAutoRefreshStatus` (last background mailbox
 refresh outcome); `ba_conv_index` / `ba_conv_<id>` / `ba_conv_labels` (conversation
 history). OPFS holds
-the RAG repos (`/repos/`) and the Products store (`/products/`).
+the RAG repos (`/repos/`).
 The UI **language** preference is a separate key
 (`ba_language`: `'auto'|'en'|'fr'`); in-app EN/FR localization lives in
 `src/sidebar/i18n.tsx` (catalogue + `LanguageProvider`/`useT`), with a partial-coverage
@@ -1370,12 +1256,11 @@ caveat in `technical-debt.md`.
   full `charCount`.
 - `+ Tab` a long PDF into a repo, then `search_repo` → passages from late pages
   (whole document ingested); re-adding the same page prompts to replace.
-- Workspace → Knowledge → expand a repo → delete one document → its chunks drop
+- Knowledge bases page → open a repo → Documents → delete one document → its chunks drop
   and it stops appearing in search.
 - `sharepoint_search` while signed into SharePoint → ranked snippets with URLs.
-- "Make a 3-slide deck on X" / "write that up as a Word doc" → a `.pptx` / `.docx`
-  download card appears and opens correctly (titles, bullets, speaker notes).
-- Drag a file onto the panel (or use 📎) → it ingests into the chosen repo with a
+- "Save that as a markdown file" → a `.md` download card appears and opens correctly.
+- Drag a file onto the panel (or use **+ Files**) → it ingests into the chosen repo with a
   success banner and becomes searchable via `#repo` / `search_repo`.
 - Send a few messages, open **History** → a titled+summarized row; load it to restore
   the thread (and reopen its tab group); **Undo** removes the last exchange.
@@ -1405,7 +1290,7 @@ caveat in `technical-debt.md`.
   byte-stable so the provider's prompt cache hits each step; volatile working-state
   rides a trailing `system` message instead — don't move it back into the prologue.
 - **Generate, don't edit:** the browser sandbox can't write a file back in place, so
-  `create_word_document` / `create_powerpoint` produce a downloadable `FileArtifact`
+  `create_file` / `export_data` produce a downloadable `FileArtifact`
   rather than editing a source document.
 - **One Capability Registry, not parallel subsystems.** Bookmarks, MCP, WebMCP, REST,
   models, knowledge sources, and skills are all `CapabilityRegistryEntry` kinds. Legacy
@@ -1440,7 +1325,7 @@ discovery** to populate that registry, plus deeper data/output handling.
 
 ### Shipped (now in the body)
 - **✅ 15.1 Expandable workspace** — the **Settings** gear opens `workspace.html`,
-  a full management console (Chat/Projects/Knowledge/Memory/Automations/Products/
+  a full management console (Chat/Knowledge bases/Projects/Memory/
   Skills/Tools/Models/Data/Image/Settings pages, most built by reusing the sidebar's
   own section components) sharing conversation state. It is also the settings
   surface — the sidebar's tabbed overlay was removed. See §9 *Workspace* and §10.
@@ -1568,8 +1453,7 @@ app, not borrowed from the browser:
   static-token auth.
 - **Auth auto-pause (§5).** A detected login wall pauses the task for the user to sign in,
   rather than the agent attempting credentials.
-- **Local-only persistence.** Settings, skills, memory, conversations, RAG vectors, and
-  generated products live in `chrome.storage.local` / OPFS on-device; the only outbound
+- **Local-only persistence.** Settings, skills, memory, conversations, RAG vectors live in `chrome.storage.local` / OPFS on-device; the only outbound
   traffic is to endpoints the user explicitly configures (model, embeddings, transcription)
   plus the tool actions the agent takes in the browser.
 
