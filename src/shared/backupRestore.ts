@@ -256,7 +256,7 @@ export function planRestore(
 /** The confirmation text for a restore plan. */
 export function describeRestore(plan: RestorePlan, maxLines = 20): string {
   const lines = [
-    'Restore will overwrite your current settings, hints, skills, and memory, and replace any repositories or products with the same name/id.',
+    'Restore will overwrite your current settings, hints, skills, and memory, and replace any repositories with the same name.',
   ];
   if (plan.changes.length > 0) {
     lines.push('', 'This backup changes where your data is sent or what the agent is told:');

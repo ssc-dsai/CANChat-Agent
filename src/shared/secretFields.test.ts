@@ -45,7 +45,6 @@ function fixture(): Record<string, unknown> {
     baseUrl: 'https://api.example.com/v1',
     model: 'gpt-x',
     apiKey: 'sk-main',
-    ideogramApiKey: 'ik-image',
     embeddingApiKey: 'sk-embed',
     transcriptionApiKey: 'sk-trans',
     awsAccessKeyId: 'AKIAEXAMPLE',

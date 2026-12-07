@@ -15,8 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CapabilityRegistryEntry } from '../shared/capabilities';
 import type { ApprovalContext, SidebarCommand } from '../shared/messages';
 import type { AgentStatus, ChatMessageView, Citation, DataExport, FileArtifact, SiteEntry, Skill } from '../shared/types';
-import { UPLOAD_ACCEPT } from '../shared/uploadFile';
-import { captureDrop, clipboardIsEmail, itemsFromFiles, type DroppedItem } from './dropCapture';
+import { captureDrop, clipboardIsEmail, type DroppedItem } from './dropCapture';
 import { capabilityBookmarkCandidates, dedupeBookmarkCandidates, filterBookmarkMentions, flattenBookmarkTree } from './bookmarkMentions';
 import { DOCS_URL } from './links';
 import { RepoUpload } from './RepoUpload';
@@ -25,7 +24,25 @@ import { saveFile } from './download';
 import { useT, type Translator } from './i18n';
 import { Markdown } from './Markdown';
 import { CitationView } from './CitationView';
+import { IconCamera, IconFullPage, IconMic, IconStop } from './icons';
 
+
+/** Scale a data-URL image down to maxWidth, re-encoding as JPEG. */
+async function downscale(dataUrl: string, maxWidth: number): Promise<string> {
+  const blob = await (await fetch(dataUrl)).blob();
+  const bitmap = await createImageBitmap(blob);
+  if (bitmap.width <= maxWidth) return dataUrl;
+  const scale = maxWidth / bitmap.width;
+  const canvas = new OffscreenCanvas(maxWidth, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const out = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.readAsDataURL(out);
+  });
+}
 
 function downloadBlob(content: string, type: string, filename: string): void {
   saveFile(new Blob([content], { type }), filename);
@@ -252,14 +269,13 @@ export const ChatPanel = memo(function ChatPanel({
   const [hasTranscription, setHasTranscription] = useState(false);
   const [micState, setMicState] = useState<'idle' | 'recording' | 'transcribing'>('idle');
   const [micError, setMicError] = useState<string | null>(null);
-  // Files/emails dropped on the panel or attached via 📎 → the shared uploader opens with them.
+  // Files/emails dropped on the panel or picked with "+ Files" → the shared uploader opens with them.
   const [dropItems, setDropItems] = useState<DroppedItem[] | null>(null);
   const [uploadBanner, setUploadBanner] = useState<string | null>(null);
   const [rememberSession, setRememberSession] = useState(false);
   // Each approval card starts unticked: a tick on one card must not carry
   // over to the next, different request.
   useEffect(() => setRememberSession(false), [approval?.requestId]);
-  const attachInputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
@@ -607,14 +623,25 @@ export const ChatPanel = memo(function ChatPanel({
     setMicState('recording');
   };
 
-  // Files picked via 📎 → open the knowledge-base uploader pre-loaded with them.
-  // (Drag-and-drop is handled by the panel-wide overlay in Sidebar, which feeds
-  //  `droppedItems`; the effect below consumes it.)
-  const queueFiles = (files: File[]) => {
-    void itemsFromFiles(files).then((items) => {
-      if (items.length) setDropItems(items);
-    });
+  // Attach what's visible in the active tab to the next message, for content
+  // text extraction can't see (dashboards, canvases, PDFs).
+  const snapshot = async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab) return;
+    let dataUrl: string;
+    try {
+      dataUrl = await chrome.tabs.captureVisibleTab({ format: 'jpeg', quality: 85 });
+    } catch {
+      // Restricted pages (chrome://, Web Store) cannot be captured.
+      return;
+    }
+    // Downscale so vision-token and storage costs stay sane.
+    const scaled = await downscale(dataUrl, 1280);
+    send({ type: 'attach_snapshot', dataUrl: scaled, title: tab.title ?? '', url: tab.url ?? '' });
   };
+
+  // Skills pinned as one-click buttons (Skills → "show as button").
+  const buttonSkills = skills.filter((s) => s.showButton);
 
   // Overlay-captured drop (files or an email) → open the uploader with it.
   useEffect(() => {
@@ -632,6 +659,7 @@ export const ChatPanel = memo(function ChatPanel({
         {messages.length === 0 && (
           <div class="chat-empty">
             <p>{tr('chat.empty')}</p>
+            <p class="chat-empty-hint">{tr('chat.emptyHint')}</p>
             <div class="chat-suggestions" aria-label={tr('chat.suggest.label')}>
               {(['chat.suggest.summarize', 'chat.suggest.tabs', 'chat.suggest.find'] as const).map((k) => (
                 <button
@@ -647,6 +675,21 @@ export const ChatPanel = memo(function ChatPanel({
                 </button>
               ))}
             </div>
+            {buttonSkills.length > 0 && (
+              <div class="skill-hints chat-empty-skills">
+                {buttonSkills.map((sk) => (
+                  <button
+                    key={sk.id}
+                    class="skill-hint"
+                    title={sk.description}
+                    disabled={disabled}
+                    onClick={() => send({ type: 'user_message', text: `/${sk.name}` })}
+                  >
+                    {sk.buttonLabel?.trim() || `/${sk.name}`}
+                  </button>
+                ))}
+              </div>
+            )}
             <a class="chat-empty-help" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
               {tr('chat.help')}
             </a>
@@ -856,69 +899,139 @@ export const ChatPanel = memo(function ChatPanel({
             ))}
           </div>
         )}
-        <div
-          ref={editorRef}
-          class="chat-input"
-          data-testid="chat-input"
-          contentEditable={!disabled}
-          role="textbox"
-          aria-multiline="true"
-          data-placeholder={disabled ? tr('chat.placeholderDisabled') : tr('chat.placeholder')}
-          onInput={() => {
-            // Keep :empty true when only a stray <br> remains, so the placeholder shows.
-            if (editorRef.current && !getEditorText().trim()) editorRef.current.innerHTML = '';
-            syncText();
-            updateMention();
-          }}
-          onKeyUp={() => updateMention()}
-          onMouseUp={() => updateMention()}
-          onPaste={(e) => {
-            // A pasted email (copied from Outlook — the reliable path on Mac,
-            // where dragging into a side panel is blocked) opens the uploader
-            // instead of dumping the message text into the composer.
-            if (clipboardIsEmail(e.clipboardData)) {
-              const items = captureDrop(e.clipboardData);
-              if (items.length) {
-                e.preventDefault();
-                setDropItems(items);
-                return;
+        {buttonSkills.length > 0 && messages.length > 0 && (
+          <div class="skill-hints">
+            {buttonSkills.map((sk) => (
+              <button
+                key={sk.id}
+                class="skill-hint"
+                title={sk.description}
+                disabled={disabled || busy}
+                onClick={() => send({ type: 'user_message', text: `/${sk.name}` })}
+              >
+                {sk.buttonLabel?.trim() || `/${sk.name}`}
+              </button>
+            ))}
+          </div>
+        )}
+        <div class="composer">
+          <div
+            ref={editorRef}
+            class="chat-input"
+            data-testid="chat-input"
+            contentEditable={!disabled}
+            role="textbox"
+            aria-multiline="true"
+            data-placeholder={disabled ? tr('chat.placeholderDisabled') : tr('chat.placeholder')}
+            onInput={() => {
+              // Keep :empty true when only a stray <br> remains, so the placeholder shows.
+              if (editorRef.current && !getEditorText().trim()) editorRef.current.innerHTML = '';
+              syncText();
+              updateMention();
+            }}
+            onKeyUp={() => updateMention()}
+            onMouseUp={() => updateMention()}
+            onPaste={(e) => {
+              // A pasted email (copied from Outlook — the reliable path on Mac,
+              // where dragging into a side panel is blocked) opens the uploader
+              // instead of dumping the message text into the composer.
+              if (clipboardIsEmail(e.clipboardData)) {
+                const items = captureDrop(e.clipboardData);
+                if (items.length) {
+                  e.preventDefault();
+                  setDropItems(items);
+                  return;
+                }
               }
-            }
-            // Otherwise plain-text paste only — no foreign formatting in the editor.
-            e.preventDefault();
-            const pasted = e.clipboardData?.getData('text/plain') ?? '';
-            document.execCommand('insertText', false, pasted);
-          }}
-          onKeyDown={(e) => {
-            if (mentionOpen) {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                setMentionIndex((i) => (i + 1) % mentionItems.length);
-                return;
-              }
-              if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setMentionIndex((i) => (i - 1 + mentionItems.length) % mentionItems.length);
-                return;
-              }
-              if (e.key === 'Enter' || e.key === 'Tab') {
-                e.preventDefault();
-                insertMention(mentionItems[mentionIndex].insert);
-                return;
-              }
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                setMention(null);
-                setMentionItems([]);
-                return;
-              }
-            }
-            if (e.key === 'Enter' && !e.shiftKey) {
+              // Otherwise plain-text paste only — no foreign formatting in the editor.
               e.preventDefault();
-              submit();
-            }
-          }}
-        />
+              const pasted = e.clipboardData?.getData('text/plain') ?? '';
+              document.execCommand('insertText', false, pasted);
+            }}
+            onKeyDown={(e) => {
+              if (mentionOpen) {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setMentionIndex((i) => (i + 1) % mentionItems.length);
+                  return;
+                }
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setMentionIndex((i) => (i - 1 + mentionItems.length) % mentionItems.length);
+                  return;
+                }
+                if (e.key === 'Enter' || e.key === 'Tab') {
+                  e.preventDefault();
+                  insertMention(mentionItems[mentionIndex].insert);
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setMention(null);
+                  setMentionItems([]);
+                  return;
+                }
+              }
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <div class="composer-actions">
+            <button
+              class="icon-btn"
+              title={tr('context.screenshotHint')}
+              aria-label={tr('context.screenshot')}
+              onClick={snapshot}
+              disabled={disabled}
+            >
+              <IconCamera />
+            </button>
+            <button
+              class="icon-btn"
+              title={tr('context.capturePageHint')}
+              aria-label={tr('context.capturePage')}
+              onClick={() => send({ type: 'capture_page' })}
+              disabled={disabled}
+            >
+              <IconFullPage />
+            </button>
+            {hasTranscription && (
+              <button
+                class={`icon-btn mic-btn${micState === 'recording' ? ' mic-recording' : ''}`}
+                title={tr(micState === 'recording' ? 'chat.micStop' : micState === 'transcribing' ? 'chat.micBusy' : 'chat.mic')}
+                aria-label={tr(micState === 'recording' ? 'chat.micStop' : micState === 'transcribing' ? 'chat.micBusy' : 'chat.mic')}
+                onClick={toggleMic}
+                disabled={disabled || busy || micState === 'transcribing'}
+              >
+                {micState === 'recording' ? <IconStop /> : <IconMic />}
+              </button>
+            )}
+            <span class="composer-spacer" />
+            {/* Run controls appear only while there is a run to control. */}
+            {status === 'paused' ? (
+              <button class="btn btn-small" onClick={() => send({ type: 'resume_agent' })}>
+                {tr('chat.resume')}
+              </button>
+            ) : (
+              busy && (
+                <button class="btn btn-small" onClick={() => send({ type: 'pause_agent' })}>
+                  {tr('chat.pause')}
+                </button>
+              )
+            )}
+            {status !== 'idle' ? (
+              <button class="btn btn-small" onClick={() => send({ type: 'stop_task' })}>
+                {tr('chat.stop')}
+              </button>
+            ) : (
+              <button class="btn btn-small btn-primary" data-testid="send" onClick={submit} disabled={disabled || !text.trim()}>
+                {tr('chat.send')}
+              </button>
+            )}
+          </div>
+        </div>
         {micError && (
           <div class="banner banner-error mic-error">
             <span>{micError}</span>
@@ -927,67 +1040,6 @@ export const ChatPanel = memo(function ChatPanel({
             </button>
           </div>
         )}
-        <div class="chat-buttons">
-          <button class="btn btn-primary" data-testid="send" onClick={submit} disabled={disabled || busy || !text.trim()}>
-            {tr('chat.send')}
-          </button>
-          <button
-            class="btn attach-btn"
-            data-testid="attach"
-            title={tr('repos.upload.attach')}
-            aria-label={tr('repos.upload.attach')}
-            onClick={() => attachInputRef.current?.click()}
-            disabled={disabled}
-          >
-            📎
-          </button>
-          <input
-            ref={attachInputRef}
-            type="file"
-            multiple
-            accept={UPLOAD_ACCEPT}
-            data-testid="attach-input"
-            style="display:none"
-            onChange={(e) => {
-              const fl = (e.target as HTMLInputElement).files;
-              queueFiles(Array.from(fl ?? []));
-              (e.target as HTMLInputElement).value = '';
-            }}
-          />
-          {hasTranscription && (
-            <button
-              class={`btn mic-btn${micState === 'recording' ? ' mic-recording' : ''}`}
-              title={
-                micState === 'recording'
-                  ? 'Stop recording and transcribe'
-                  : micState === 'transcribing'
-                    ? 'Transcribing…'
-                    : 'Record a voice prompt'
-              }
-              onClick={toggleMic}
-              disabled={disabled || busy || micState === 'transcribing'}
-            >
-              {micState === 'recording' ? '● Stop' : micState === 'transcribing' ? '…' : '🎤'}
-            </button>
-          )}
-          {/* Run controls appear only while there is a run to control. */}
-          {status === 'paused' ? (
-            <button class="btn" onClick={() => send({ type: 'resume_agent' })}>
-              {tr('chat.resume')}
-            </button>
-          ) : (
-            busy && (
-              <button class="btn" onClick={() => send({ type: 'pause_agent' })}>
-                {tr('chat.pause')}
-              </button>
-            )
-          )}
-          {status !== 'idle' && (
-            <button class="btn" onClick={() => send({ type: 'stop_task' })}>
-              {tr('chat.stop')}
-            </button>
-          )}
-        </div>
       </div>
     </div>
   );

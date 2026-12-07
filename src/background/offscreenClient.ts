@@ -8,21 +8,13 @@
 import type {
   EmbedLocalRequest,
   EmbedLocalResponse,
-  ExportedProduct,
   ExportedRepo,
   ExtractOfficeRequest,
   ExtractOfficeResponse,
   ExtractPdfRequest,
   ExtractPdfResponse,
-  GenerateDocumentRequest,
-  GenerateDocumentResponse,
-  GeneratePresentationRequest,
-  SlideSpec,
   NerLocalRequest,
   NerLocalResponse,
-  ProductMeta,
-  ProductRequest,
-  ProductResponse,
   RepoRequest,
   RepoResponse,
   RepoKind,
@@ -105,33 +97,6 @@ export async function extractPdf(url: string, maxChars?: number): Promise<Extrac
   }
   const request: ExtractPdfRequest = { target: 'offscreen', type: 'extract_pdf', url, maxChars };
   return sendOffscreen<ExtractPdfResponse>(request);
-}
-
-export async function generateDocument(
-  format: 'docx',
-  title: string,
-  markdown: string,
-): Promise<GenerateDocumentResponse> {
-  try {
-    await ensureOffscreen();
-  } catch (e) {
-    return { ok: false, error: `Could not start the document generator: ${String(e)}` };
-  }
-  const request: GenerateDocumentRequest = { target: 'offscreen', type: 'generate_document', format, title, markdown };
-  return sendOffscreen<GenerateDocumentResponse>(request);
-}
-
-export async function generatePresentation(
-  title: string,
-  slides: SlideSpec[],
-): Promise<GenerateDocumentResponse> {
-  try {
-    await ensureOffscreen();
-  } catch (e) {
-    return { ok: false, error: `Could not start the presentation generator: ${String(e)}` };
-  }
-  const request: GeneratePresentationRequest = { target: 'offscreen', type: 'generate_presentation', title, slides };
-  return sendOffscreen<GenerateDocumentResponse>(request);
 }
 
 /**
@@ -372,46 +337,4 @@ export function studioGet(repo: string): Promise<RepoResponse> {
 
 export function studioSet(repo: string, doc: StudioDoc, expectedRevision: number): Promise<RepoResponse> {
   return repoRequest({ target: 'offscreen-repo', op: 'studioSet', repo, doc, expectedRevision });
-}
-
-// ----- Products store (durable outputs from scheduled tasks/triggers) -----
-
-async function productRequest(req: ProductRequest): Promise<ProductResponse> {
-  try {
-    await ensureOffscreen();
-  } catch (e) {
-    return { ok: false, error: `Could not start the products store: ${String(e)}` };
-  }
-  return sendOffscreen<ProductResponse>(req);
-}
-
-export async function productSave(
-  filename: string,
-  mimeType: string,
-  dataBase64: string,
-  opts: { sourceTitle?: string; conversationId?: string } = {},
-): Promise<ProductResponse> {
-  return productRequest({ target: 'offscreen-product', op: 'save', filename, mimeType, dataBase64, ...opts });
-}
-
-export async function productList(): Promise<ProductMeta[]> {
-  const res = await productRequest({ target: 'offscreen-product', op: 'list' });
-  return res.ok && Array.isArray(res.result) ? (res.result as ProductMeta[]) : [];
-}
-
-export async function productGet(id: string): Promise<{ meta: ProductMeta; dataBase64: string } | null> {
-  const res = await productRequest({ target: 'offscreen-product', op: 'get', id });
-  return res.ok ? (res.result as { meta: ProductMeta; dataBase64: string } | null) : null;
-}
-
-export function productDelete(id: string): Promise<ProductResponse> {
-  return productRequest({ target: 'offscreen-product', op: 'delete', id });
-}
-
-export function productExport(): Promise<ProductResponse> {
-  return productRequest({ target: 'offscreen-product', op: 'export' });
-}
-
-export function productImport(products: ExportedProduct[]): Promise<ProductResponse> {
-  return productRequest({ target: 'offscreen-product', op: 'import', products });
 }

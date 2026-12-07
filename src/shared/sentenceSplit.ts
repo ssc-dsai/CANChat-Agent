@@ -1,6 +1,6 @@
 // Sentence-level provenance for the on-device RAG store. Pure functions, no
-// chrome.* / OPFS / DOM — so both the extension's offscreen repo store
-// (src/offscreen/repoStore.ts) and the Word add-in can share how a chunk's text
+// chrome.* / OPFS / DOM — so the extension's offscreen repo store
+// (src/offscreen/repoStore.ts) and its tests share how a chunk's text
 // is split into stable, citable sentences.
 //
 // Design (see the sentence-level evidence amendment): chunks stay the unit of

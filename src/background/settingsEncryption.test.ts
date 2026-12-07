@@ -28,12 +28,11 @@ const full: Settings = {
   baseUrl: 'https://api.example.com/v1',
   apiKey: 'sk-main',
   model: 'gpt-x',
-  ideogramApiKey: 'ik-img',
   embeddingApiKey: 'sk-embed',
   transcriptionApiKey: 'sk-trans',
 };
 
-const SECRETS = ['apiKey', 'ideogramApiKey', 'embeddingApiKey', 'transcriptionApiKey'] as const;
+const SECRETS = ['apiKey', 'embeddingApiKey', 'transcriptionApiKey'] as const;
 
 describe('settings secret encryption at rest', () => {
   it('no vault: secrets stored and returned in plaintext', async () => {

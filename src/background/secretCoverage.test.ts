@@ -62,7 +62,6 @@ const settings: Settings = {
   baseUrl: 'https://api.openai.com/v1',
   model: 'gpt-x',
   apiKey: 'sk-main',
-  ideogramApiKey: 'ik-image',
   embeddingApiKey: 'sk-embed',
   transcriptionApiKey: 'sk-trans',
   awsSessionToken: 'aws-session',

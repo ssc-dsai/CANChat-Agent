@@ -26,9 +26,6 @@ import type {
 } from './types';
 import type { DocGraph } from './docGraph';
 import type { NerSpan } from './nerAggregate';
-import type { EventTrigger } from './eventTriggers';
-import type { ScheduledTaskRecurrence } from './scheduledTasks';
-import type { Workflow } from './workflows';
 import type { ProviderId } from './providerIds';
 import type { AwsSsoConfig } from './awsSso';
 
@@ -160,7 +157,6 @@ export type RuntimeRequest =
   | { type: 'stop_task' }
   | { type: 'test_connection'; settings: Settings }
   | { type: 'repo_list' }
-  | { type: 'job_control'; action: 'pause' | 'resume' | 'cancel' | 'delete'; id: string }
   | { type: 'repo_delete'; repo: string }
   | { type: 'repo_docs'; repo: string }
   | { type: 'repo_doc_delete'; repo: string; docId: string }
@@ -226,44 +222,6 @@ export type RuntimeRequest =
   | { type: 'project_update'; id: string; name?: string; color?: string }
   | { type: 'project_delete'; id: string }
   | { type: 'project_set_active'; id: string | null }
-  // Agent platform: the pre-existing scheduled-task system (previously
-  // tool-only, no UI) plus the two Phase 6 additions — Workflows (named
-  // ordered skill chains) and Event triggers (fire an unattended run on a
-  // matching navigation). Firing either reuses AgentRuntime.runScheduledTask,
-  // so the existing unattended-approval gate applies unchanged.
-  | { type: 'scheduled_tasks_get' }
-  | { type: 'scheduled_runs_get' }
-  | { type: 'scheduled_task_set_enabled'; id: string; enabled: boolean }
-  | { type: 'scheduled_task_update'; id: string; patch: { title?: string; prompt?: string; runAt?: string; recurrence?: ScheduledTaskRecurrence | null } }
-  | { type: 'scheduled_task_delete'; id: string }
-  | { type: 'workflow_list' }
-  | { type: 'workflow_create'; name: string; skillNames: string[]; description?: string }
-  | { type: 'workflow_update'; id: string; patch: Partial<Pick<Workflow, 'name' | 'description' | 'skillNames'>> }
-  | { type: 'workflow_delete'; id: string }
-  | { type: 'event_trigger_list' }
-  | {
-      type: 'event_trigger_create';
-      name: string;
-      hostPattern: string;
-      target: EventTrigger['target'];
-      cooldownMinutes?: number;
-      matchSubPages?: boolean;
-    }
-  | {
-      type: 'event_trigger_update';
-      id: string;
-      patch: Partial<Pick<EventTrigger, 'name' | 'hostPattern' | 'target' | 'cooldownMinutes' | 'enabled' | 'matchSubPages'>>;
-    }
-  | { type: 'event_trigger_delete'; id: string }
-  | { type: 'trigger_runs_get' }
-  // Products: durable OPFS-backed outputs from scheduled tasks/triggers (see
-  // productStore.ts) — the service worker owns the offscreen document, so it
-  // routes these for the Workspace Products page.
-  | { type: 'products_list' }
-  | { type: 'product_get'; id: string }
-  | { type: 'product_delete'; id: string }
-  | { type: 'products_export' }
-  | { type: 'products_import'; products: ExportedProduct[] }
   // Subscription-provider connections (src/background/providers/) — GitLab
   // Duo, xAI/SuperGrok. One handler per verb, dispatched by provider id in
   // the service worker so this stays a thin, provider-agnostic routing layer
@@ -442,39 +400,6 @@ export interface NerLocalResponse {
   error?: string;
 }
 
-/** Ask the offscreen document to generate a binary document from markdown. */
-export interface GenerateDocumentRequest {
-  target: 'offscreen';
-  type: 'generate_document';
-  /** Output format. Only 'docx' in v1; PDF/XLSX/PPTX can extend this union. */
-  format: 'docx';
-  title: string;
-  markdown: string;
-}
-
-export interface GenerateDocumentResponse {
-  ok: boolean;
-  /** Generated file bytes, base64-encoded. */
-  dataBase64?: string;
-  mimeType?: string;
-  error?: string;
-}
-
-/** One slide for create_powerpoint. */
-export interface SlideSpec {
-  title?: string;
-  bullets?: string[];
-  notes?: string;
-}
-
-/** Ask the offscreen document to generate a .pptx from a structured slide spec. */
-export interface GeneratePresentationRequest {
-  target: 'offscreen';
-  type: 'generate_presentation';
-  title: string;
-  slides: SlideSpec[];
-}
-
 /** Requests to the offscreen document's OPFS RAG store. */
 /** A single repository serialized for backup or single-repo export (vectors base64-encoded). */
 export interface ExportedRepo {
@@ -585,40 +510,6 @@ export type RepoRequest =
   | { target: 'offscreen-repo'; op: 'studioSet'; repo: string; doc: StudioDoc; expectedRevision: number };
 
 export interface RepoResponse {
-  ok: boolean;
-  error?: string;
-  result?: unknown;
-}
-
-// ----- Products store (offscreen document, OPFS) -----
-// Durable outputs from scheduled tasks/triggers (generated files), kept
-// browsable/downloadable after the run that produced them — see productStore.ts.
-
-export interface ProductMeta {
-  id: string;
-  filename: string;
-  mimeType: string;
-  createdAt: string;
-  sizeBytes: number;
-  sourceTitle?: string;
-  conversationId?: string;
-}
-
-/** A single product serialized for backup (blob base64-encoded). */
-export interface ExportedProduct {
-  meta: ProductMeta;
-  dataB64: string;
-}
-
-export type ProductRequest =
-  | { target: 'offscreen-product'; op: 'save'; filename: string; mimeType: string; dataBase64: string; sourceTitle?: string; conversationId?: string }
-  | { target: 'offscreen-product'; op: 'list' }
-  | { target: 'offscreen-product'; op: 'get'; id: string }
-  | { target: 'offscreen-product'; op: 'delete'; id: string }
-  | { target: 'offscreen-product'; op: 'export' }
-  | { target: 'offscreen-product'; op: 'import'; products: ExportedProduct[] };
-
-export interface ProductResponse {
   ok: boolean;
   error?: string;
   result?: unknown;

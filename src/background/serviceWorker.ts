@@ -26,11 +26,6 @@ import { LlmError, testConnection, transcribe } from './llmProvider';
 import {
   graphGet,
   notebookGet,
-  productDelete,
-  productExport,
-  productGet,
-  productImport,
-  productList,
   repoDelete,
   repoDeleteDoc,
   repoDocs,
@@ -70,28 +65,13 @@ import { isValidSsoConfig } from '../shared/awsSso';
 import { getProvider, listProviderDescriptors } from './providers/registry';
 import { isProviderId } from '../shared/providerIds';
 import { redact } from './providers/redact';
-import { cancelScheduledTask, getScheduledRuns, getScheduledTasks, reconcileScheduledAlarms, runScheduledTaskById, setScheduledTaskEnabled, taskIdFromAlarm, updateScheduledTask } from './scheduler';
-import { cancelJob, jobIdFromAlarm, pauseJob, reconcileJobs, resumeJob, tick } from './jobEngine';
-import { deleteJob } from './jobStore';
-import './researchJob'; // side-effect: registers the 'research' job type with the engine
-import {
-  createEventTrigger,
-  createWorkflow,
-  deleteEventTrigger,
-  deleteWorkflow,
-  getEventTriggers,
-  getTriggerRuns,
-  getWorkflows,
-  maybeFireEventTriggers,
-  updateEventTrigger,
-  updateWorkflow,
-} from './automation';
 import {
   getActiveProjectId,
   getMemoryEnabled,
   getMemoryGraph,
   getProjects,
   getSettings,
+  cleanUpRemovedFeatures,
   migrateLegacySites,
   saveMemoryGraph,
   saveProjects,
@@ -224,8 +204,6 @@ void chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).
 
 void syncMailAlarm();
 void syncMemoryDecayAlarm();
-void reconcileScheduledAlarms();
-void reconcileJobs(); // re-arm alarms for durable jobs interrupted by eviction
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
@@ -240,30 +218,7 @@ registerVaultAutoLock();
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === MAILBOX_ALARM) void runAutoMailboxRefresh();
   if (alarm.name === MEMORY_DECAY_ALARM) void runMemoryDecaySweep();
-  const scheduledTaskId = taskIdFromAlarm(alarm.name);
-  if (scheduledTaskId) void runScheduledTaskById(scheduledTaskId, runtime);
-  const jobId = jobIdFromAlarm(alarm.name);
-  if (jobId) void tick(jobId);
 });
-
-// Event triggers: a completed navigation is the only signal we watch for now
-// (no WebMCP/DOM-event bridge yet). maybeFireEventTriggers no-ops fast when
-// there are no triggers configured, so this costs nothing for the common
-// (unused) case.
-chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
-  if (changeInfo.status !== 'complete' || !tab.url) return;
-  void maybeFireEventTriggers(tab.url, runtime);
-});
-
-// A scheduled task/trigger completion notification is the only passive signal
-// fired while no sidebar is open — clicking it opens the run history (and any
-// auto-downloaded file names) on the Automations page.
-if (chrome.notifications) {
-  chrome.notifications.onClicked.addListener((notificationId) => {
-    void chrome.tabs.create({ url: chrome.runtime.getURL('workspace.html#automations') });
-    chrome.notifications.clear(notificationId);
-  });
-}
 
 function broadcastMailProgress(p: MailSyncProgress, last: { at: number }): void {
   const now = Date.now();
@@ -317,9 +272,9 @@ chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => 
 chrome.runtime.onInstalled.addListener(() => {
   void seedSkillsIfEmpty();
   void migrateLegacySites();
+  void cleanUpRemovedFeatures();
   void syncMailAlarm();
   void syncMemoryDecayAlarm();
-  void reconcileScheduledAlarms();
 });
 
 // Every connected side panel holds a Port here. There is usually one, but the
@@ -354,7 +309,7 @@ const runtime = new AgentRuntime(broadcast);
 // in-flight checkpoint (if a task was cut off) or the last idle conversation
 // so the panel doesn't appear to have "switched to a new chat".
 // Only an agent run the user is attending keeps the vault's idle clock going;
-// scheduled jobs, triggers and mail refreshes do not.
+// background mail refreshes do not.
 setVaultActivityPolicy(() => runtime.isAttendedRunActive());
 
 const runtimeReady: Promise<void> = runtime.recoverInFlight().catch(() => {});
@@ -553,16 +508,6 @@ chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendRespo
     })()
       .then(sendResponse)
       .catch((e) => sendResponse({ error: String(e) }));
-    return true;
-  }
-  if (request.type === 'job_control') {
-    const { action, id } = request;
-    const op =
-      action === 'pause' ? pauseJob(id)
-      : action === 'resume' ? resumeJob(id)
-      : action === 'cancel' ? cancelJob(id)
-      : /* delete */ cancelJob(id).then(() => deleteJob(id));
-    op.then(() => sendResponse({ ok: true })).catch((e) => sendResponse({ ok: false, error: String(e) }));
     return true;
   }
   if (request.type === 'repo_delete') {
@@ -1037,112 +982,6 @@ chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendRespo
       /* no host: reports inactive */
     }
     learnRecorderState(host).then(sendResponse);
-    return true;
-  }
-  if (request.type === 'scheduled_tasks_get') {
-    getScheduledTasks().then(sendResponse);
-    return true;
-  }
-  if (request.type === 'scheduled_runs_get') {
-    getScheduledRuns().then(sendResponse);
-    return true;
-  }
-  if (request.type === 'scheduled_task_update') {
-    updateScheduledTask(request.id, request.patch)
-      .then((task) => sendResponse({ ok: Boolean(task), task }))
-      .catch((e) => sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) }));
-    return true;
-  }
-  if (request.type === 'scheduled_task_set_enabled') {
-    setScheduledTaskEnabled(request.id, request.enabled).then((task) => sendResponse({ ok: Boolean(task) }));
-    return true;
-  }
-  if (request.type === 'scheduled_task_delete') {
-    cancelScheduledTask(request.id).then((ok) => sendResponse({ ok }));
-    return true;
-  }
-  if (request.type === 'workflow_list') {
-    getWorkflows().then(sendResponse);
-    return true;
-  }
-  if (request.type === 'workflow_create') {
-    (async () => {
-      try {
-        const workflow = await createWorkflow(request.name, request.skillNames, request.description);
-        return { ok: true, workflow };
-      } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : String(e) };
-      }
-    })().then(sendResponse);
-    return true;
-  }
-  if (request.type === 'workflow_update') {
-    (async () => {
-      try {
-        const workflow = await updateWorkflow(request.id, request.patch);
-        return { ok: Boolean(workflow), workflow };
-      } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : String(e) };
-      }
-    })().then(sendResponse);
-    return true;
-  }
-  if (request.type === 'workflow_delete') {
-    deleteWorkflow(request.id).then((ok) => sendResponse({ ok }));
-    return true;
-  }
-  if (request.type === 'event_trigger_list') {
-    getEventTriggers().then(sendResponse);
-    return true;
-  }
-  if (request.type === 'event_trigger_create') {
-    (async () => {
-      try {
-        const trigger = await createEventTrigger({
-          name: request.name,
-          hostPattern: request.hostPattern,
-          target: request.target,
-          cooldownMinutes: request.cooldownMinutes,
-          matchSubPages: request.matchSubPages,
-          enabled: true,
-        });
-        return { ok: true, trigger };
-      } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : String(e) };
-      }
-    })().then(sendResponse);
-    return true;
-  }
-  if (request.type === 'event_trigger_update') {
-    updateEventTrigger(request.id, request.patch).then((trigger) => sendResponse({ ok: Boolean(trigger) }));
-    return true;
-  }
-  if (request.type === 'event_trigger_delete') {
-    deleteEventTrigger(request.id).then((ok) => sendResponse({ ok }));
-    return true;
-  }
-  if (request.type === 'trigger_runs_get') {
-    getTriggerRuns().then(sendResponse);
-    return true;
-  }
-  if (request.type === 'products_list') {
-    productList().then(sendResponse);
-    return true;
-  }
-  if (request.type === 'product_get') {
-    productGet(request.id).then(sendResponse);
-    return true;
-  }
-  if (request.type === 'product_delete') {
-    productDelete(request.id).then((r) => sendResponse({ ok: r.ok }));
-    return true;
-  }
-  if (request.type === 'products_export') {
-    productExport().then((r) => sendResponse(r.ok ? r.result : []));
-    return true;
-  }
-  if (request.type === 'products_import') {
-    productImport(request.products).then((r) => sendResponse(r));
     return true;
   }
   if (request.type === 'probe_environment') {

@@ -28,7 +28,8 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
   position: relative;
   z-index: 20;
   border: 0;
-  border-bottom: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
   border-radius: 0;
 }
 .ws-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); flex-shrink: 0; }
@@ -62,7 +63,7 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
   transition: background 0.12s ease, color 0.12s ease;
 }
 .ws-nav-btn:hover { background: var(--bg-input); color: var(--text); }
-.ws-nav-btn.is-active { background: var(--accent-fill); color: #fff; font-weight: 600; }
+.ws-nav-btn.is-active { background: var(--brand-soft); color: var(--accent); font-weight: 600; }
 /* Mouse/programmatic focus shouldn't leave a stray highlight once the click
    lands — only keyboard focus should (handled by the global :focus-visible
    rule above). Inset rather than the global rule's positive offset: on a
@@ -71,7 +72,7 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-nav-btn:focus:not(:focus-visible) { outline: none; }
 .ws-nav-btn:focus-visible { outline-offset: -2px; }
 .ws-body { display: flex; flex: 1; overflow: hidden; }
-.ws-sidebar { width: 320px; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: var(--bg-panel); overflow-y: auto; }
+.ws-sidebar { width: 360px; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: var(--bg-panel); overflow-y: auto; }
 .ws-main { flex: 1; overflow-y: auto; padding: 20px 24px; background: var(--bg); }
 .ws-message-list { flex: 1; padding: 8px; overflow-y: auto; }
 .ws-msg { padding: 8px; margin-bottom: 4px; border-radius: 6px; font-size: 13px; color: var(--text); }
@@ -110,36 +111,9 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-project-swatches { display: flex; gap: 5px; }
 .ws-project-swatches .ws-project-swatch.is-selected { border-color: var(--text); }
 .ws-project-form { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
-.ws-project-form input[type="text"] { flex: 1; max-width: 240px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-input); color: var(--text); font-size: 13px; }
+.ws-project-form input[type="text"] { flex: 1; max-width: 240px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-size: 13px; }
 
-/* ===== Automations page ===== */
-.ws-automations-page { max-width: 720px; }
-.ws-automations-page h2 { margin: 0 0 12px; font-size: 16px; }
-.ws-automations-page h3 { margin: 24px 0 8px; font-size: 14px; }
-/* Same .field-in-a-column-.site-form fix as .ws-model-profiles above (see that
-   comment) — a shared-CSS fix is tracked separately. */
-.ws-automations-page .site-form .field { flex: initial; }
-
-/* ===== Workspace item rows (Automations tasks/workflows/triggers, Products) =====
-   A two-zone row — title+meta column on the left, actions pinned right — sized
-   for the 720px console pages rather than the 400px side panel the site-row
-   styles were built for. */
-.ws-item-list { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; }
-/* flex-wrap so an expanded child (the inline task editor, flex-basis:100%) drops
-   to its own full-width row instead of being crammed onto the nowrap line and
-   crushing the title/meta column to a single-character sliver. row-gap:0 keeps
-   the wrapped editor tight to the row it belongs to (it sets its own top margin). */
-.ws-item { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 0; padding: 10px 12px; border-radius: 8px; }
-.ws-item + .ws-item { border-top: 1px solid var(--border); }
-.ws-item:hover { background: var(--bg-panel); }
-/* Row being edited: a calm highlight so the open editor is clearly tied to its task. */
-.ws-item.is-editing { background: var(--bg-panel); }
-.ws-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.ws-item-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
-.ws-item-meta { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
-.ws-item-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-
-/* Small status chip (enabled/paused, run outcome). Uses the WCAG-checked chip
+/* Small status chip (audit result). Uses the WCAG-checked chip
    tokens from the shared theme. */
 .ws-chip { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; flex-shrink: 0; }
 .ws-chip-ok { background: var(--chip-green-bg); color: var(--chip-green-fg); }
@@ -147,28 +121,9 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-chip-error { background: var(--chip-red-bg); color: var(--chip-red-fg); }
 .ws-chip-warn { background: var(--chip-amber-bg); color: var(--chip-amber-fg); }
 
-/* Run history entries: quiet cards with a status-coloured left rail, so a
-   failing run is scannable without reading every line. */
-.ws-run-list { list-style: none; margin: 0; padding: 0; max-height: none; display: flex; flex-direction: column; gap: 6px; }
-.ws-run-item { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px; background: var(--bg-panel); border-left: 3px solid var(--border); border-radius: 0 8px 8px 0; }
-.ws-run-ok { border-left-color: var(--ok); }
-.ws-run-error { border-left-color: var(--error); }
-.ws-run-needs_approval, .ws-run-deferred { border-left-color: var(--warn); }
-.ws-run-header { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.ws-run-title { font-size: 12.5px; font-weight: 600; }
-.ws-run-meta { font-size: 11.5px; color: var(--text-dim); overflow-wrap: anywhere; }
-.ws-run-detail { margin: 0; font-size: 12px; color: var(--text); white-space: normal; overflow-wrap: anywhere; }
-.ws-run-detail.ws-dim { color: var(--text-dim); }
-
 /* Empty state — matches the skills-empty pattern (dashed, centred, quiet). */
 .ws-empty { border: 1px dashed var(--border); border-radius: 10px; padding: 22px 16px; text-align: center; color: var(--text-dim); font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; }
 .ws-empty strong { color: var(--text); font-size: 13px; }
-
-/* ===== Products page ===== */
-.ws-products-page { max-width: 720px; }
-.ws-products-page h2 { margin: 0 0 12px; font-size: 16px; }
-/* Document glyph in front of each product row. */
-.ws-file-glyph { width: 34px; height: 34px; border-radius: 8px; background: var(--brand-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
 /* ===== Models page: main connection editor + profiles/routing below it ===== */
 .ws-models-page { display: flex; flex-direction: column; gap: 36px; max-width: 640px; }
@@ -182,7 +137,7 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-role-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
 .ws-role-table td { padding: 8px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .ws-role-table td:first-child { width: 60%; }
-.ws-role-table select { width: 100%; padding: 5px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-input); color: var(--text); font-size: 13px; }
+.ws-role-table select { width: 100%; padding: 5px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-size: 13px; }
 /* .field's shared `flex: 1 1 150px` is meant for a horizontal .field-row (150px
    min *width*, wrapping); a standalone .field as a direct child of a column
    .site-form (this form) inherits that as a 150px min *height* instead,
@@ -198,9 +153,9 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-data-dims { color: var(--text-dim); font-size: 13px; flex: 1; }
 .ws-filter-badge { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--chip-amber-bg); color: var(--chip-amber-fg); }
 .ws-data-toolbar { display: flex; align-items: center; gap: 8px; }
-.ws-data-filter { flex: 1; max-width: 280px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-input); color: var(--text); font-size: 13px; }
+.ws-data-filter { flex: 1; max-width: 280px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-size: 13px; }
 .ws-data-count { font-size: 12px; color: var(--text-dim); }
-.ws-data-page-size select { font-size: 12px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 3px; background: var(--bg-input); color: var(--text); }
+.ws-data-page-size select { font-size: 12px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 3px; background: var(--bg-field); color: var(--text); }
 .ws-data-export-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .ws-data-export-chip { padding: 3px 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 11px; cursor: pointer; }
 .ws-data-export-chip:hover { border-color: var(--accent); }
@@ -241,15 +196,15 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 
 /* ===== Composer (left rail) ===== */
 .ws-composer { border-top: 1px solid var(--border); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-.ws-composer-input { width: 100%; min-height: 52px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-input); color: var(--text); font-family: inherit; font-size: 13px; resize: vertical; }
+.ws-composer-input { width: 100%; min-height: 52px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-family: inherit; font-size: 13px; resize: vertical; }
 .ws-composer .ws-btn-primary { align-self: flex-end; }
 
 /* ===== Memory page ===== */
 .ws-memory-page { display: flex; height: 100%; gap: 16px; }
 .ws-memory-list-pane { width: 280px; display: flex; flex-direction: column; gap: 8px; }
-.ws-memory-search { padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-input); color: var(--text); font-size: 12px; }
+.ws-memory-search { padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-size: 12px; }
 .ws-memory-filters { display: flex; gap: 6px; }
-.ws-memory-filters select { flex: 1; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-input); color: var(--text); font-size: 12px; }
+.ws-memory-filters select { flex: 1; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-size: 12px; }
 .ws-memory-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; }
 .ws-memory-item { padding: 6px 10px; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; gap: 8px; align-items: center; }
 .ws-memory-item:hover { background: var(--brand-soft); }
@@ -289,40 +244,10 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-vault-section .field-note { color: var(--text-dim); font-size: 12px; }
 .btn-danger { background: var(--chip-red-bg); color: var(--chip-red-fg); border-color: transparent; }
 
-/* --- Jobs console ---------------------------------------------------------- */
-.ws-jobs-layout { display: flex; gap: 16px; align-items: flex-start; }
-.ws-jobs-list { list-style: none; padding: 0; margin: 0; width: 320px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
-.ws-job { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
-.ws-job-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.ws-job-meta { font-size: 12px; margin: 0; }
-.ws-job-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
-.ws-job-report { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: 12px; overflow: auto; max-height: 70vh; }
-.ws-job-report pre { white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, monospace; font-size: 12.5px; margin: 0; }
-
-/* --- Scheduled-task inline edit form --------------------------------------
-   A contained card that reads as its own editor, matching the .site-form
-   create-forms elsewhere on this page rather than a bare border-top blob. */
-.ws-task-edit {
-  flex-basis: 100%;
-  width: 100%;
-  margin-top: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-/* Keep each field stacked at its natural height (the column-flex 150px-basis
-   pitfall documented for .site-form applies here too). */
-.ws-task-edit .field { flex: initial; }
-.ws-task-edit textarea { resize: vertical; }
-.ws-days { display: flex; flex-wrap: wrap; gap: 10px; }
-.ws-day { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
-
 /* --- Notebooks Master-Detail Layout -------------------------------------- */
-.ws-notebooks-page { display: flex; flex-direction: column; gap: 12px; height: 100%; }
+.ws-notebooks-page { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 20px 24px; }
+.ws-back-link { display: inline-block; margin-bottom: 10px; font-size: 12.5px; color: var(--text-dim); text-decoration: none; }
+.ws-back-link:hover { color: var(--accent); }
 .ws-notebooks-header { margin-bottom: 4px; }
 .ws-notebooks-header h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; }
 
@@ -341,12 +266,14 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
   padding: 12px;
 }
 .ws-notebook-master-head { display: flex; gap: 6px; align-items: center; }
+.ws-notebook-master-head .btn { white-space: nowrap; flex: none; }
+.ws-notebook-search { min-width: 0; }
 .ws-notebook-search {
   flex: 1;
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg-input);
+  background: var(--bg-field);
   color: var(--text);
   font-size: 12.5px;
 }
@@ -420,7 +347,7 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
   transition: background 0.12s, color 0.12s;
 }
 .ws-notebook-subtab:hover { background: var(--bg-input); color: var(--text); }
-.ws-notebook-subtab.is-active { background: var(--accent-fill); color: #fff; font-weight: 600; }
+.ws-notebook-subtab.is-active { background: var(--brand-soft); color: var(--accent); font-weight: 600; }
 
 .ws-notebook-subcontent { flex: 1; }
 
@@ -448,11 +375,9 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
   .ws-detail-panes { grid-template-columns: 1fr; }
   .ws-memory-page,
   .ws-audit-layout,
-  .ws-jobs-layout,
   .ws-notebook-layout { flex-direction: column; }
   .ws-memory-list-pane,
   .ws-audit-convos,
-  .ws-jobs-list,
   .ws-notebook-master { width: 100%; }
   .ws-indexing-grid { grid-template-columns: 1fr; }
 }

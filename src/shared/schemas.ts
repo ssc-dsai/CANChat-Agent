@@ -597,77 +597,6 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     type: 'function',
     function: {
-      name: 'start_research_job',
-      description:
-        'Start a DURABLE, long-running deep-research job that runs in the BACKGROUND for minutes to hours, surviving browser idle and restarts. It decomposes the objective into web searches, reads many sources in parallel via read-only sub-agents (each in its own background tab), follows leads to a bounded depth, and produces a cited Markdown report saved to Products. Use this for exhaustive/large research the user wants done over time rather than a quick inline answer. Returns immediately with a job id; progress and controls are in the Jobs console. Read-only.',
-      parameters: {
-        type: 'object',
-        properties: {
-          objective: { type: 'string', description: 'The research question/objective to investigate exhaustively.' },
-          title: { type: 'string', description: 'Short name for the job (shown in the Jobs console).' },
-          maxSources: { type: 'number', description: 'Cap on total sources to analyze (default 60).' },
-          maxDepth: { type: 'number', description: 'Follow-up rounds of leads to pursue (default 2).' },
-          ...reasonParam,
-        },
-        required: ['objective', 'reason'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'schedule_task',
-      description:
-        'Create a one-shot or recurring scheduled agent task. The task runs unattended in the background at the requested time using read-only tools where possible; approval-gated tools cannot run unattended and will be recorded as needing approval. All times are the user\'s LOCAL time (see the current local time in the working state). For "in N minutes/hours" use runInMinutes so the time is computed exactly; do not hand-compute an ISO time. Requires user approval because it creates persistent automation.',
-      parameters: {
-        type: 'object',
-        properties: {
-          title: { type: 'string', description: 'Short human-readable task name.' },
-          prompt: { type: 'string', description: 'The exact instruction to run when the schedule fires.' },
-          runInMinutes: { type: 'number', description: 'Run once, this many minutes from now. PREFERRED for relative times like "in 2 minutes" / "in an hour" — computed exactly from the current time. Omit for recurrence or an absolute runAt.' },
-          runAt: { type: 'string', description: 'One-shot absolute run time as an ISO datetime in LOCAL time (e.g. 2026-07-30T15:30). Omit when using runInMinutes or recurrence.' },
-          recurrence: {
-            type: 'object',
-            description: 'Recurring schedule. Use instead of runAt.',
-            properties: {
-              kind: { type: 'string', enum: ['daily', 'weekly', 'interval'] },
-              timeOfDay: { type: 'string', description: 'Local time HH:mm for daily/weekly schedules.' },
-              daysOfWeek: { type: 'array', items: { type: 'number' }, description: 'For weekly schedules: Sunday=0 through Saturday=6.' },
-              intervalMinutes: { type: 'number', description: 'For interval schedules: minutes between runs.' },
-            },
-          },
-          ...reasonParam,
-        },
-        required: ['title', 'prompt', 'reason'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'list_scheduled_tasks',
-      description: 'List scheduled tasks, including next run time and last run status.',
-      parameters: { type: 'object', properties: {}, required: [] },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'cancel_scheduled_task',
-      description: 'Cancel/delete a scheduled task by id. Requires user approval because it modifies persistent automation.',
-      parameters: {
-        type: 'object',
-        properties: {
-          id: { type: 'string', description: 'Scheduled task id from list_scheduled_tasks.' },
-          ...reasonParam,
-        },
-        required: ['id', 'reason'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
       name: 'search_known_sites',
       description:
         "Search the user's curated directory of known sites (names, URLs, descriptions, optional search-URL templates) for sites likely to contain the data a task needs. Check this before falling back to a generic web search. Some entries are MCP servers (they have an mcpUrl) — for those, use list_mcp_tools/call_mcp_tool instead of opening a URL.",
@@ -837,78 +766,6 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
           },
         },
         required: ['filename', 'content'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'create_image',
-      description:
-        'Generate a downloadable image from a text prompt using Ideogram. Use when the user asks for an illustration, concept image, poster, or other generated picture. The user gets a download card.',
-      parameters: {
-        type: 'object',
-        properties: {
-          prompt: { type: 'string', description: 'The image prompt.' },
-          aspectRatio: {
-            type: 'string',
-            description: 'Optional aspect ratio, such as ASPECT_1_1 or ASPECT_16_9. Defaults to ASPECT_1_1.',
-          },
-          styleType: {
-            type: 'string',
-            description: 'Optional style preset, such as AUTO or REALISTIC.',
-          },
-          model: {
-            type: 'string',
-            description: 'Optional Ideogram model name. Defaults to V_2.',
-          },
-        },
-        required: ['prompt'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'create_word_document',
-      description:
-        'Generate a downloadable Microsoft Word (.docx) file from markdown. Use when the user wants a Word document, report, letter, or formatted write-up they can save. The markdown supports headings, paragraphs, bold/italic, bulleted/numbered lists, tables, and code blocks. The user gets a download card.',
-      parameters: {
-        type: 'object',
-        properties: {
-          title: { type: 'string', description: 'Document title, shown as the heading and used for the filename.' },
-          markdown: { type: 'string', description: 'The document body as markdown.' },
-          filename: { type: 'string', description: 'Optional filename (without extension); defaults to a slug of the title.' },
-        },
-        required: ['title', 'markdown'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'create_powerpoint',
-      description:
-        'Generate a downloadable Microsoft PowerPoint (.pptx) deck from a structured list of slides. Use when the user wants a slide deck or presentation they can save. Each slide has a title, bullet points, and optional speaker notes; a title slide is added from the deck title. The user gets a download card.',
-      parameters: {
-        type: 'object',
-        properties: {
-          title: { type: 'string', description: 'Deck title, used for the opening slide and the filename.' },
-          slides: {
-            type: 'array',
-            description: 'Ordered slides.',
-            items: {
-              type: 'object',
-              properties: {
-                title: { type: 'string', description: 'Slide heading.' },
-                bullets: { type: 'array', items: { type: 'string' }, description: 'Bullet points for the slide body.' },
-                notes: { type: 'string', description: 'Optional speaker notes.' },
-              },
-            },
-          },
-          filename: { type: 'string', description: 'Optional filename (without extension); defaults to a slug of the title.' },
-        },
-        required: ['title', 'slides'],
       },
     },
   },
@@ -1091,7 +948,6 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'sharepoint_search',
   'microsoft365_search',
   'calendar_search',
-  'list_scheduled_tasks',
   'read_tab_group',
   'search_repo',
   'search_graph',
@@ -1103,12 +959,6 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'record_finding',
   'export_data',
   'create_file',
-  'create_image',
-  'create_word_document',
-  // Same as the other generators: a local file, no outside effect. Listed here
-  // (not as a write) so a scheduled or triggered run can produce a deck, which
-  // is saved to Products for the user to pick up.
-  'create_powerpoint',
   'read_pdf',
   'read_office_document',
   'get_video_transcript',

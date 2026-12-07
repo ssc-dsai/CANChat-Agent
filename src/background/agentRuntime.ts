@@ -97,22 +97,18 @@ import { askYesNo, isDecisionModelConfigured } from './decisionModel';
 import { memoryIndexRemove, memoryIndexSearch, memoryIndexUpsert, rebuildMemoryIndex } from './memoryIndex';
 import { eventMatchesQuery, parseCalendarView, buildCalendarViewUrl } from '../shared/graphCalendar';
 import { buildGraphDraftMessage, createMessageUrl, parseGraphDraftResponse } from '../shared/graphMail';
-import type { ScheduledTaskRecurrence } from '../shared/scheduledTasks';
 import * as browser from './browserToolAdapter';
 import type { M365SearchFilters } from '../shared/microsoftSearch';
 import { captureFullPage } from './fullPageCapture';
 import { mcpCallTool, mcpListTools } from './mcpClient';
 import { complete, embedChunks, embedderId, LlmError, LLM_TIMEOUT_MS, messagesContainImage, resolveModelForRole, type ContentPart, type LlmMessage, type LlmToolCall } from './llmProvider';
 import { extractJsonObject, runScopedSubtask, type ScopedSubtaskInput } from './scopedSubtask';
-import { startJob } from './jobEngine';
-import { DEFAULT_RESEARCH_LIMITS } from '../shared/jobs';
 import { deriveStepBudget, findSimilarLesson, parseLesson, parseReflectionVerdict, parseSummaryArray, relevantLessons, repairToolPairing } from './loopHelpers';
 import { withTrailingState } from './workingState';
-import { generateDocument, generatePresentation, graphGet as repoGraphGet, productSave, repoDeleteDoc, repoDocs, repoList, repoSearch } from './offscreenClient';
+import { graphGet as repoGraphGet, repoDeleteDoc, repoDocs, repoList, repoSearch } from './offscreenClient';
 import { selectSubgraph, renderSubgraphForModel, type DocGraph } from '../shared/docGraph';
 import { rankCommunities, renderCommunitiesForModel } from '../shared/graphCommunities';
 import { resolveSentenceCitations } from './sentenceResolve';
-import { normalizeSlides } from '../shared/slides';
 import type { SearchHit } from '../shared/vectorSearch';
 import { assessRetrievalConfidence } from '../shared/retrievalConfidence';
 import { citationIdsInReference, citationTokenRe } from '../shared/citations';
@@ -150,12 +146,6 @@ import {
 import { deriveSummary, deriveTitle, derivePreview, parseConversationMeta } from '../shared/conversationMeta';
 import * as tabContext from './tabContextManager';
 import { mimeTypeForTextFile, safeTextFileContent, safeTextFilename } from '../shared/textFileSafety';
-import {
-  cancelScheduledTask,
-  createScheduledTask,
-  getScheduledTasks,
-  summarizeScheduledTasks,
-} from './scheduler';
 
 const SOFT_STEP_BUDGET = 20; // default tool-iteration budget per task
 const STEP_BUDGET_EXTENSION = 10; // granted when the plan still has work left
@@ -171,9 +161,6 @@ async function currentLang() {
 }
 
 const SINGLE_TAB_CHARS = 12000;
-// Size cap for a downloaded generated image (was shared/dataFile's MAX_DATA_BYTES
-// before the DuckDB data engine was removed).
-const MAX_IMAGE_BYTES = 64 * 1024 * 1024; // 64 MB
 const MULTI_TAB_CHARS = 5000;
 const CONVERSATION_CHAR_BUDGET = 90000; // compact older tool output beyond this
 
@@ -260,17 +247,13 @@ const TAB_SCOPED_TOOLS: ReadonlySet<string> = new Set(
 );
 
 /**
- * Tools whose effect outlives the turn (stored instructions, drafts, background
- * jobs) or that read every tab. Each call is its own decision: "allow for this
+ * Tools whose effect outlives the turn (stored instructions, drafts) or that read every tab. Each call is its own decision: "allow for this
  * session" is never offered, since there is no site to scope it to.
  */
 const NO_SESSION_APPROVAL_TOOLS: ReadonlySet<string> = new Set([
-  'schedule_task',
-  'cancel_scheduled_task',
   'save_app_playbook',
   'save_as_skill',
   'draft_email',
-  'start_research_job',
   'get_all_tab_contents',
 ]);
 
@@ -283,20 +266,6 @@ const ELEMENT_ACTION_TOOLS: ReadonlySet<string> = new Set(['click_element', 'fil
 /** Shorten for the approval card, saying how much was cut so nothing is silently hidden. */
 function clip(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max)}… [${text.length - max} more characters not shown]`;
-}
-
-function imageExtensionForMimeType(mimeType: string): string {
-  switch ((mimeType || '').split(';')[0].trim().toLowerCase()) {
-    case 'image/jpeg':
-      return 'jpg';
-    case 'image/webp':
-      return 'webp';
-    case 'image/gif':
-      return 'gif';
-    case 'image/png':
-    default:
-      return 'png';
-  }
 }
 
 function encodeUtf8Base64(text: string): string {
@@ -313,33 +282,15 @@ function encodeUtf8Base64(text: string): string {
 // TOOL_ACTION_CLASS table in shared/policy.ts (the inspectable, diff-reviewable
 // replacement for the old APPROVAL_REQUIRED Set). See executeToolCall.
 
-/**
- * Tools that stay frictionless in an attended chat but must never run unattended.
- * Empty since the DuckDB data engine (whose
- * query_data ran model-authored SQL) was removed; kept as the gate for any
- * future tool with the same "fine attended, not fine silent" shape.
- */
-const UNATTENDED_BLOCKED_TOOLS = new Set<string>([]);
-
 /** Read-only / local tools that are safe to run concurrently within one turn. */
 // READ_ONLY_TOOLS now lives beside TOOL_DEFINITIONS in ../shared/schemas so the
 // tool catalogue and its read-only metadata are one source of truth (imported
 // above). Used here to run safe tools concurrently.
 
 // Scoped sub-agent execution (runScopedSubtask, tool set, result parsing) lives
-// in ./scopedSubtask so the durable job engine can reuse it outside a live turn.
+// in ./scopedSubtask.
 
 /** Turn inserted @bookmark / #repo mentions into an explicit, act-on-it directive. */
-/** Base64-encode bytes in chunks (avoids a huge spread that overflows the stack). */
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  const CHUNK = 0x8000;
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  }
-  return btoa(binary);
-}
-
 function buildMentionDirective(
   mentions?: Array<{ kind: 'bookmark' | 'repo'; value: string }>,
 ): string {
@@ -388,9 +339,6 @@ Planning multi-step tasks:
 - Before giving your final answer, verify the goal is actually met (re-read the page or re-check the result) rather than assuming an action worked.
 - When the task is to collect structured information (one row per item, often across several pages), gather it as you go and call export_data with columns and rows — the user gets a downloadable CSV/JSON table.
 - When the user wants a text or markdown file, call create_file with a filename and full content — they get a downloadable .txt/.md card.
-- When the user wants a generated image, call create_image with a detailed prompt — they get a downloadable image card.
-- When the user wants a Word document, report, or formatted write-up to keep, call create_word_document with a title and markdown body — they get a downloadable .docx.
-- When the user wants a slide deck or presentation, call create_powerpoint with a title and an ordered slides array (each slide: title, bullets, optional speaker notes) — they get a downloadable .pptx.
 Working method:
 - Use search_web for open-web searches; it opens the browser's default search engine. Read the results with get_tab_content, then navigate to the most relevant result.
 - Tabs you open (search_web, open_url) are collected into this conversation's named tab group. When you want to gather several pages for comparison or synthesis, open each in its own tab with open_url rather than reusing one tab with navigate. Read every page in the group at once with read_tab_group. Mention the group's name to the user when you first create it (e.g. "I've collected these in the Wolf group"); the user may later refer to the group by that name.
@@ -421,7 +369,6 @@ Working method:
 - For questions about the user's own Microsoft 365 email AND/OR files, call microsoft365_search first — source ('mail'|'files'|'both'), from (sender), fileType, sitePath, editedByMe, since/until (YYYY-MM-DD), orderBy ('relevance'|'date'), top. For mail-only questions, set source:'mail'. Mail search matches on subject and sender substrings plus a date range — it does not search the message body, so a body-only phrase may miss; prefer read_office_document/read_pdf-style narrowing (recipient, subject keyword, date window) over a vague free-text query. For SharePoint/OneDrive file questions, assume the user wants the most recently modified content files unless they explicitly ask otherwise: omit orderBy or use orderBy:'date', and do not search for executables/components (the tool defaults to Office docs, PDFs, text/html, images, audio, and video unless a fileType is supplied). E.g. "last five emails from Brian Ray" → {source:'mail', from:'Brian Ray', orderBy:'date', top:5}; "the last Word file I edited on my SharePoint site" → {source:'files', fileType:'docx', editedByMe:true, top:1}. Cite each result's url. If the response has a mailError, explain that the mailbox isn't connected (or the connection expired) and ask the user to open Settings → Mailbox → Connect, then retry; only then may you fall back to the /search-mail skill or Outlook web UI. To read a file's full contents beyond its snippet, pass its url to read_office_document (Office) or read_pdf (PDFs) — do not navigate to it (that downloads it).
 - For Outlook calendar/schedule/Teams meeting questions, call calendar_search first. It is the direct endpoint-backed calendar tool. Do not navigate to Outlook or use page automation for calendar reads unless calendar_search returns an explicit error. If it does (mailbox not connected or the connection expired), explain that and ask the user to open Settings → Mailbox → Connect, then retry; only then may you fall back to page automation. For meeting prep ("pull docs I need", "prep me for meetings"), first call calendar_search, then call list_repos/search_repo separately with each meeting's subject, organizer, attendees, and agenda terms; cite both meeting URLs and repository source URLs.
 - When the user asks you to draft an email, use draft_email. It creates a saved Outlook draft only — it does NOT send. Never claim an email was sent. For requests to send an email, create a draft and tell the user to review/send it manually unless a future send tool exists. If it errors because the mailbox isn't connected, ask the user to open Settings → Mailbox → Connect, then retry. Always provide a clear approval reason naming the recipients and subject.
-- When the user asks to schedule a future or recurring task/workflow, call schedule_task with a concrete future runAt or recurrence. Scheduled tasks run unattended in the background; they may use read-only tools, but approval-gated tools will not run unattended and will be recorded as needing approval. Use list_scheduled_tasks/cancel_scheduled_task for management.
 - For files-only retrieval you can also use sharepoint_search (the simpler SharePoint-only tool): pass sortBy:'modified' + editedByMe:true for "recent files"/"files I edited"; cite the URLs.
 - If a tool reports missing permissions, tell the user which sidebar button to use (e.g. "Use all tabs") and stop.
 
@@ -623,10 +570,6 @@ export class AgentRuntime {
   private pendingApproval: PendingApproval | null = null;
   /** Auto-resume attempts for the current interruption; carried through checkpoints, capped by MAX_RECOVERY_ATTEMPTS. */
   private recoveryAttempts = 0;
-  private unattended = false;
-  private unattendedApprovalBlocked = false;
-  /** The scheduled task/trigger title driving the current unattended run, for tagging Products with their source. */
-  private unattendedTaskTitle: string | null = null;
   private authWait: AuthWait | null = null;
   private permissionWait: PermissionWait | null = null;
   private abortController: AbortController | null = null;
@@ -729,22 +672,16 @@ export class AgentRuntime {
 
   constructor(private rawEmit: (event: BackgroundEvent) => void) {}
 
-  /**
-   * Broadcast an event to connected panels — but stay silent during unattended
-   * (scheduled/triggered) runs, so a background run never flickers through an
-   * open sidebar. The run's results still reach the user via Products, its own
-   * History entry, and the completion notification.
-   */
+  /** Broadcast an event to connected panels. */
   private emit(event: BackgroundEvent): void {
-    if (this.unattended) return;
     this.rawEmit(event);
   }
 
   // ----- state for newly connected sidebars -----
 
-  /** True while a task the user started (not a scheduled or triggered one) is running. */
+  /** True while an agent task is running. */
   isAttendedRunActive(): boolean {
-    return this.status !== 'idle' && !this.unattended;
+    return this.status !== 'idle';
   }
 
   fullState(): BackgroundEvent {
@@ -1064,107 +1001,6 @@ export class AgentRuntime {
     return this.running;
   }
 
-  async runScheduledTask(
-    title: string,
-    prompt: string,
-  ): Promise<{ ok: boolean; response?: string; error?: string; needsApproval?: boolean; conversationId?: string; fileArtifactNames?: string[] }> {
-    if (this.running) return { ok: false, error: 'Agent is already running.' };
-    // Go unattended FIRST: this both blocks approval-gated tools and — via the
-    // emit() guard — silences panel broadcasts, so the isolation reset below and
-    // the whole run are invisible to an open sidebar (no flicker).
-    this.unattended = true;
-    this.unattendedApprovalBlocked = false;
-    this.unattendedTaskTitle = title;
-    // Isolate the scheduled run from the user's active chat: snapshot the loaded
-    // conversation in memory, persist it for durability, run in a FRESH one, then
-    // restore the snapshot. This stops scheduled output from landing in the
-    // conversation where the task was declared (it becomes its own
-    // "[Scheduled task: …]" history entry instead). Restore is in-memory only, so
-    // it never reopens the user's tab group or steals focus the way
-    // loadConversation would.
-    if (this.currentConversationId && this.messages.length > 0) await this.persistCurrentConversation();
-    const snapshot = this.snapshotConversation();
-    this.clearConversation();
-    try {
-      await this.handleUserMessage(`[Scheduled task: ${title}]\n${prompt}`);
-      const turnMessages = this.messages;
-      const response = [...turnMessages].reverse().find((m) => m.role === 'assistant')?.text;
-      // Files generated unattended are saved to the Products store (see pushChat)
-      // since no sidebar is open to click the card's Download button.
-      const fileArtifactNames = turnMessages.filter((m) => m.fileArtifact).map((m) => m.fileArtifact!.filename);
-      // Save the text answer to Products too, so scheduled output is discoverable
-      // there rather than only inside a conversation.
-      if (response) {
-        const productName = await this.saveScheduledTextToProducts(title, response);
-        if (productName) fileArtifactNames.push(productName);
-      }
-      const conversationId = this.currentConversationId ?? undefined;
-      if (this.unattendedApprovalBlocked) {
-        return { ok: false, response, error: 'Scheduled task needs user approval for a state-changing tool.', needsApproval: true, conversationId, fileArtifactNames };
-      }
-      return { ok: Boolean(response), response, error: response ? undefined : 'Scheduled task produced no response.', conversationId, fileArtifactNames };
-    } finally {
-      this.unattended = false;
-      this.unattendedTaskTitle = null;
-      this.restoreConversation(snapshot); // put the user's conversation back (in-memory, no side effects)
-    }
-  }
-
-  /** Capture the current conversation's in-memory state (the exact fields
-   *  clearConversation resets) so a scheduled run can restore it afterward. */
-  private snapshotConversation() {
-    return {
-      conversation: this.conversation,
-      messages: this.messages,
-      activities: this.activities,
-      pendingSnapshots: this.pendingSnapshots,
-      pendingToolImages: this.pendingToolImages,
-      undoStack: this.undoStack,
-      plan: this.plan,
-      findings: this.findings,
-      stepsUsed: this.stepsUsed,
-      toolCallCount: this.toolCallCount,
-      canDistill: this.canDistill,
-      lastTaskUrl: this.lastTaskUrl,
-      currentConversationId: this.currentConversationId,
-      currentConversationProjectId: this.currentConversationProjectId,
-      conversationCreatedAt: this.conversationCreatedAt,
-      currentConversationTitle: this.currentConversationTitle,
-      titleIsAuto: this.titleIsAuto,
-      currentConversationSummary: this.currentConversationSummary,
-      summaryAtCount: this.summaryAtCount,
-      currentConversationLabels: this.currentConversationLabels,
-      groupName: this.groupName,
-      groupId: this.groupId,
-    };
-  }
-
-  private restoreConversation(s: ReturnType<AgentRuntime['snapshotConversation']>): void {
-    Object.assign(this, s);
-    this.setStatus('idle');
-    this.emit(this.fullState());
-    this.emit({ type: 'plan_update', plan: this.planView() });
-  }
-
-  /** Persist a scheduled/triggered run's text answer to the Products store as a
-   *  timestamped Markdown file, so unattended output is durable and browsable
-   *  there (companion to the file artifacts saved in pushChat). Best-effort. */
-  private async saveScheduledTextToProducts(title: string, text: string): Promise<string | undefined> {
-    try {
-      const stamp = new Date().toISOString().slice(0, 16).replace('T', '-').replace(/:/g, '');
-      const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'scheduled-task';
-      const filename = `${base}-${stamp}.md`;
-      const md = `# ${title}\n\n_${new Date().toLocaleString()}_\n\n${text}`;
-      const bytes = new TextEncoder().encode(md);
-      let bin = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      await productSave(filename, 'text/markdown', btoa(bin), { sourceTitle: title, conversationId: this.currentConversationId ?? undefined });
-      return filename;
-    } catch {
-      return undefined;
-    }
-  }
-
   /**
    * Snapshot the in-memory conversation to storage under its stable id. Called
    * from `handleUserMessage`'s finally block after each turn. Title comes from
@@ -1230,14 +1066,13 @@ export class AgentRuntime {
         findings: this.findings,
         lastTaskUrl: this.lastTaskUrl || undefined,
         lastUserText: this.lastUserText,
-        unattended: this.unattended,
         ...(this.sourcePolicy.mode === 'repo_only'
           ? { repoOnlyRepos: this.sourcePolicy.repos, webFallbackApproved: this.sourcePolicy.webApproved }
           : {}),
         recoveryAttempts: this.recoveryAttempts,
         updatedAt: new Date().toISOString(),
       });
-      void this.audit({ eventType: 'CHECKPOINT_WRITTEN', unattended: this.unattended });
+      void this.audit({ eventType: 'CHECKPOINT_WRITTEN' });
     } catch {
       // Checkpointing is best-effort; a failure just means less to recover.
     }
@@ -1316,11 +1151,6 @@ export class AgentRuntime {
       return;
     }
     if (this.running) return; // a fresh task already owns the runtime; it clears the checkpoint on settle
-    if (cp.unattended) {
-      // Unattended runs are re-fired by their scheduled task / trigger, not resumed here.
-      await clearCheckpoint();
-      return;
-    }
 
     const attempts = cp.recoveryAttempts ?? 0;
     if (!shouldAutoResume(attempts)) {
@@ -1330,7 +1160,7 @@ export class AgentRuntime {
       } catch {
         return;
       }
-      void this.audit({ eventType: 'RECOVERY', unattended: false });
+      void this.audit({ eventType: 'RECOVERY' });
       this.notice(
         `This task was interrupted and could not be auto-resumed after ${attempts} attempt(s). ` +
           'Your progress and findings are restored above — send a message to continue manually.',
@@ -1395,7 +1225,7 @@ export class AgentRuntime {
     }
 
     this.recoveryAttempts = attempts + 1;
-    void this.audit({ eventType: 'RECOVERY', unattended: false });
+    void this.audit({ eventType: 'RECOVERY' });
     this.notice(
       `Resuming an interrupted task (attempt ${this.recoveryAttempts} of ${MAX_RECOVERY_ATTEMPTS}) — ` +
         'restoring your plan and continuing where it left off.',
@@ -1518,7 +1348,7 @@ export class AgentRuntime {
   }
 
   private async maybeLearnLesson(settings: Settings, epoch: number): Promise<void> {
-    if (this.taskEpoch !== epoch || this.stopRequested || this.unattended) return;
+    if (this.taskEpoch !== epoch || this.stopRequested) return;
     if (!(await getMemoryEnabled())) return;
     const taskMessages = this.conversation.slice(this.taskConversationStart);
     const toolOutputs = taskMessages
@@ -1633,13 +1463,10 @@ export class AgentRuntime {
    * discussed substantively (e.g. an article). Fires after every settled
    * turn alongside `maybeLearnLesson` (same trigger conditions) — the common
    * case is an empty candidate list, so most turns cost one cheap LLM call
-   * and nothing else. Every call here is a plain `complete()` with no tools,
-   * so this is safe to run unattended in principle; it currently shares
-   * `maybeLearnLesson`'s `!this.unattended` guard for consistency with the
-   * existing lesson-learning behavior.
+   * and nothing else. Every call here is a plain `complete()` with no tools.
    */
   private async reflectMemories(settings: Settings, epoch: number): Promise<void> {
-    if (this.taskEpoch !== epoch || this.stopRequested || this.unattended) return;
+    if (this.taskEpoch !== epoch || this.stopRequested) return;
     if (!(await getMemoryEnabled())) return;
     const finalAnswer = [...this.messages].reverse().find((m) => m.role === 'assistant')?.text ?? '';
     const pageSource = this.findRecentPageSource(this.taskConversationStart);
@@ -3184,7 +3011,7 @@ export class AgentRuntime {
         this.finishActivity(activity, 'denied', preflight.error);
         void this.audit({
           eventType: 'TOOL_DENIED', tool: name, target, inputDigest: await sha256Hex(JSON.stringify(args)),
-          policyRule: preflight.rule, result: 'denied', unattended: this.unattended,
+          policyRule: preflight.rule, result: 'denied'
         });
         return `Error: ${preflight.error}`;
       }
@@ -3209,25 +3036,21 @@ export class AgentRuntime {
     let decision: PolicyDecision = evaluatePolicy({
       tool: name,
       actionClass: classifyTool(name, READ_ONLY_TOOLS),
-      attended: !this.unattended,
       trustLevel: approvalContext?.trustLevel,
       capabilityKind: approvalContext?.capabilityKind,
       sessionApprovedTools,
       sessionApprovalKey: sessionKey,
-      unattendedBlockedTools: UNATTENDED_BLOCKED_TOOLS,
     });
     // Opening a URL is an outbound request. A URL the model composed itself (not
     // one the user gave or a page/search showed) could carry private data out,
-    // so it needs the user's eye — or is refused when nobody is watching.
+    // so it needs the user's eye.
     let unseenUrl: string | undefined;
     if (decision.kind !== 'deny' && URL_FETCH_TOOLS.has(name) && typeof args.url === 'string' && args.url.trim()) {
       const trust = this.urlLedger().check(args.url, knownSiteHosts(capabilities));
       if (trust.trusted && trust.why === 'seen') args = { ...args, url: this.urlLedger().withoutUnseenFragment(args.url) };
       if (!trust.trusted) {
         unseenUrl = String(args.url).trim();
-        decision = this.unattended
-          ? { kind: 'deny', rule: 'unattended_unseen_url' }
-          : { kind: 'needs_approval', reasonClass: 'external_comms' };
+        decision = { kind: 'needs_approval', reasonClass: 'external_comms' };
         approvalContext = {
           toolName: name,
           authConfigured: false,
@@ -3238,7 +3061,7 @@ export class AgentRuntime {
     }
     // A tab the user hasn't shared with this conversation (not the active tab,
     // not in its tab group, not in the shared tab context) needs the user's OK
-    // before the agent reads or acts on it — or is refused when nobody watches.
+    // before the agent reads or acts on it.
     let otherTab: { tabId: number; title?: string; url?: string } | undefined;
     if (decision.kind !== 'deny' && TAB_SCOPED_TOOLS.has(name) && target?.tabId !== undefined) {
       const tab = await this.unsharedTab(target.tabId);
@@ -3246,11 +3069,7 @@ export class AgentRuntime {
       if (tab) {
         otherTab = tab;
         sessionKey = undefined;
-        if (this.unattended) {
-          decision = { kind: 'deny', rule: 'unattended_unshared_tab' };
-        } else if (decision.kind === 'allow') {
-          decision = { kind: 'needs_approval', reasonClass: 'read' };
-        }
+        if (decision.kind === 'allow') decision = { kind: 'needs_approval', reasonClass: 'read' };
         approvalContext = {
           ...approvalContext,
           toolName: name,
@@ -3265,14 +3084,13 @@ export class AgentRuntime {
     if (decision.kind !== 'deny' && name === 'read_tab_group' && this.isOtherTabGroup(args.name)) {
       otherGroup = String(args.name).trim();
       sessionKey = undefined;
-      if (this.unattended) decision = { kind: 'deny', rule: 'unattended_unshared_tab' };
-      else if (decision.kind === 'allow') decision = { kind: 'needs_approval', reasonClass: 'read' };
+      if (decision.kind === 'allow') decision = { kind: 'needs_approval', reasonClass: 'read' };
     }
     // Memory is replayed into every later task. A note written right after the
     // agent read outside content may have been dictated by that content, so the
-    // user sees it before it is stored. (Unattended runs already can't write.)
+    // user sees it before it is stored.
     let memoryAfterUntrusted = false;
-    if (decision.kind === 'allow' && MEMORY_WRITE_TOOLS.has(name) && !this.unattended && this.taskReadUntrustedContent()) {
+    if (decision.kind === 'allow' && MEMORY_WRITE_TOOLS.has(name) && this.taskReadUntrustedContent()) {
       memoryAfterUntrusted = true;
       decision = { kind: 'needs_approval', reasonClass: 'low_risk_write' };
     }
@@ -3280,26 +3098,17 @@ export class AgentRuntime {
     void this.audit({
       eventType: 'POLICY_DECISION', tool: name, target, inputDigest,
       policyDecision: decision.kind === 'allow' ? 'allow' : decision.kind === 'deny' ? 'deny' : 'needs_approval',
-      policyRule: decision.kind === 'deny' ? decision.rule : undefined,
-      unattended: this.unattended,
+      policyRule: decision.kind === 'deny' ? decision.rule : undefined
     });
 
     if (decision.kind === 'deny') {
-      if (this.unattended) this.unattendedApprovalBlocked = true;
       this.finishActivity(activity, 'denied', decision.rule);
-      void this.audit({ eventType: 'TOOL_DENIED', tool: name, target, inputDigest, policyRule: decision.rule, result: 'denied', unattended: this.unattended });
+      void this.audit({ eventType: 'TOOL_DENIED', tool: name, target, inputDigest, policyRule: decision.rule, result: 'denied' });
       return `Error: tool "${name}" is not permitted (${decision.rule}). Do not retry it; ask the user or finish with what you have.`;
     }
 
     let approvalId: string | null = null;
     if (decision.kind === 'needs_approval') {
-      // Non-read tools are already denied unattended (rule above); this guards
-      // the low-trust-read case, which can't get an interactive approval either.
-      if (this.unattended) {
-        this.unattendedApprovalBlocked = true;
-        this.finishActivity(activity, 'denied', 'Approval-gated tool cannot run unattended');
-        return `Error: tool "${name}" requires user approval and cannot run unattended in a scheduled task.`;
-      }
       approvalId = crypto.randomUUID();
       const reason = unseenUrl
         ? 'The agent wants to open a web address it wrote itself — not one from your messages or from a page it read. ' +
@@ -3335,7 +3144,7 @@ export class AgentRuntime {
             : target?.origin
           : undefined,
       };
-      void this.audit({ eventType: 'APPROVAL_REQUESTED', tool: name, target, inputDigest, approvalId, unattended: false });
+      void this.audit({ eventType: 'APPROVAL_REQUESTED', tool: name, target, inputDigest, approvalId });
       // Show which control the action touches, not just its internal reference.
       const element =
         ELEMENT_ACTION_TOOLS.has(name) && target?.tabId !== undefined && typeof args.selectorOrRef === 'string'
@@ -3346,10 +3155,10 @@ export class AgentRuntime {
       if (stopped()) return stoppedResult();
       if (!approved) {
         this.finishActivity(activity, 'denied', 'User denied this action');
-        void this.audit({ eventType: 'APPROVAL_DENIED', tool: name, target, inputDigest, approvalId, result: 'denied', unattended: false });
+        void this.audit({ eventType: 'APPROVAL_DENIED', tool: name, target, inputDigest, approvalId, result: 'denied' });
         return 'The user denied this action. Do not retry it; ask the user how to proceed or finish with what you have.';
       }
-      void this.audit({ eventType: 'APPROVAL_GRANTED', tool: name, target, inputDigest, approvalId, unattended: false });
+      void this.audit({ eventType: 'APPROVAL_GRANTED', tool: name, target, inputDigest, approvalId });
       if (unseenUrl) this.urlLedger().add(unseenUrl);
       if (otherTab) this.approvedOtherTabs.add(`${this.currentConversationId}:${otherTab.tabId}`);
     }
@@ -3372,7 +3181,7 @@ export class AgentRuntime {
       void this.audit({
         eventType: 'TOOL_EXECUTED', tool: name, target, inputDigest,
         outputDigest: await sha256Hex(result), approvalId, policyDecision: 'allow',
-        result: 'success', durationMs: Date.now() - startedAt, unattended: this.unattended,
+        result: 'success', durationMs: Date.now() - startedAt
       });
       // Third-party content reaches the model marked as data, not instructions.
       return UNTRUSTED_OUTPUT_TOOLS.has(name) && !result.startsWith('Error') ? wrapUntrusted(name, result) : result;
@@ -3383,7 +3192,7 @@ export class AgentRuntime {
       void this.audit({
         eventType: 'TOOL_EXECUTED', tool: name, target, inputDigest,
         outputDigest: await sha256Hex(message), approvalId, policyDecision: 'allow',
-        result: 'error', durationMs: Date.now() - startedAt, unattended: this.unattended,
+        result: 'error', durationMs: Date.now() - startedAt
       });
       return `Error from ${name}: ${message}`;
     }
@@ -3855,61 +3664,6 @@ export class AgentRuntime {
           return `Error reading Outlook calendar: ${e instanceof Error ? e.message : String(e)}`;
         }
       }
-      case 'start_research_job': {
-        const objective = String(args.objective ?? '').trim();
-        if (!objective) return 'Error: start_research_job needs an objective.';
-        const title = String(args.title ?? '').trim() || objective.slice(0, 60);
-        const limits = {
-          ...DEFAULT_RESEARCH_LIMITS,
-          ...(Number.isFinite(Number(args.maxSources)) ? { maxSources: Math.max(1, Math.min(300, Math.floor(Number(args.maxSources)))) } : {}),
-          ...(Number.isFinite(Number(args.maxDepth)) ? { maxDepth: Math.max(0, Math.min(4, Math.floor(Number(args.maxDepth)))) } : {}),
-        };
-        const job = await startJob('research', objective, title, limits);
-        return JSON.stringify({
-          ok: true,
-          jobId: job.id,
-          title: job.title,
-          message: 'Deep-research job started in the background. It will keep running (even if this panel closes) and save a cited report to Products when done. Track and control it in the Jobs console.',
-        });
-      }
-      case 'schedule_task': {
-        const recurrenceArg = args.recurrence as Record<string, unknown> | undefined;
-        const recurrence: ScheduledTaskRecurrence | undefined = recurrenceArg
-          ? {
-              kind: recurrenceArg.kind === 'weekly' || recurrenceArg.kind === 'interval' ? recurrenceArg.kind : 'daily',
-              timeOfDay: recurrenceArg.timeOfDay ? String(recurrenceArg.timeOfDay) : undefined,
-              daysOfWeek: Array.isArray(recurrenceArg.daysOfWeek) ? recurrenceArg.daysOfWeek.map(Number) : undefined,
-              intervalMinutes: recurrenceArg.intervalMinutes ? Number(recurrenceArg.intervalMinutes) : undefined,
-            }
-          : undefined;
-        // Relative scheduling ("in N minutes") is computed here from the real
-        // clock — never trust the model to do the date arithmetic.
-        const runInMinutes = Number(args.runInMinutes);
-        const runAt = Number.isFinite(runInMinutes) && runInMinutes > 0
-          ? new Date(Date.now() + runInMinutes * 60_000).toISOString()
-          : args.runAt ? String(args.runAt) : undefined;
-        try {
-          const task = await createScheduledTask({
-            title: String(args.title ?? ''),
-            prompt: String(args.prompt ?? ''),
-            runAt,
-            recurrence,
-          });
-          return JSON.stringify({ ok: true, task: { ...task, nextRunAtIso: new Date(task.nextRunAt).toISOString() } });
-        } catch (e) {
-          return `Error scheduling task: ${e instanceof Error ? e.message : String(e)}`;
-        }
-      }
-      case 'list_scheduled_tasks': {
-        const tasks = await getScheduledTasks();
-        return JSON.stringify({ tasks: summarizeScheduledTasks(tasks) });
-      }
-      case 'cancel_scheduled_task': {
-        const id = String(args.id ?? '').trim();
-        if (!id) return 'Error: cancel_scheduled_task needs an id.';
-        const ok = await cancelScheduledTask(id);
-        return JSON.stringify({ ok, id, error: ok ? undefined : 'No scheduled task with that id.' });
-      }
       case 'draft_email': {
         const settings = await getSettings();
         if (!settings) return 'Error: no model configured.';
@@ -4003,12 +3757,6 @@ export class AgentRuntime {
         return this.exportData(args);
       case 'create_file':
         return this.createFile(args);
-      case 'create_image':
-        return this.createImage(args);
-      case 'create_word_document':
-        return this.createWordDocument(args);
-      case 'create_powerpoint':
-        return this.createPowerpoint(args);
       case 'set_plan':
         return this.setPlan(Array.isArray(args.steps) ? (args.steps as string[]).map(String) : []);
       case 'update_plan':
@@ -4317,16 +4065,14 @@ export class AgentRuntime {
     const remaining = Math.max(0, this.stepBudget - this.stepsUsed);
     const lines: string[] = [];
     // The model has no innate clock — give it the current LOCAL time every call so
-    // relative ("in two minutes") and fixed times resolve correctly. All times you
-    // reason about or schedule are in this local timezone. Minute precision is
-    // enough: relative scheduling goes through runInMinutes.
+    // relative ("two days ago") and fixed times resolve correctly. All times you
+    // reason about are in this local timezone. Minute precision is enough.
     const now = new Date();
     const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return 'local'; } })();
     const offsetMin = -now.getTimezoneOffset();
     const offset = `UTC${offsetMin >= 0 ? '+' : '-'}${String(Math.floor(Math.abs(offsetMin) / 60)).padStart(2, '0')}:${String(Math.abs(offsetMin) % 60).padStart(2, '0')}`;
     lines.push(
-      `Current local time: ${now.toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} (${tz}, ${offset}). ` +
-        `All times are LOCAL. For scheduling relative to now (e.g. "in 2 minutes"), prefer schedule_task's runInMinutes; for a fixed local time use runAt or a recurrence timeOfDay.`,
+      `Current local time: ${now.toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} (${tz}, ${offset}). All times are LOCAL.`,
     );
     if (this.activeTabLabel)
       lines.push(
@@ -4566,146 +4312,6 @@ export class AgentRuntime {
     return `Created the file "${filename}" (${content.length} characters). The user can download it from the card.`;
   }
 
-  private async createImage(args: Record<string, unknown>): Promise<string> {
-    const settings = await getSettings();
-    const apiKey = settings?.ideogramApiKey?.trim();
-    if (!apiKey) {
-      return 'Error: create_image needs an Ideogram API key. Add it in Settings.';
-    }
-    const prompt = String(args.prompt ?? '').trim();
-    if (!prompt) {
-      return 'Error: create_image needs a prompt.';
-    }
-    const aspectRatio = String(args.aspectRatio ?? 'ASPECT_1_1').trim() || 'ASPECT_1_1';
-    const styleType = String(args.styleType ?? 'AUTO').trim() || 'AUTO';
-    const model = String(args.model ?? 'V_2').trim() || 'V_2';
-    const response = await fetch('https://api.ideogram.ai/generate', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Api-Key': apiKey,
-      },
-      body: JSON.stringify({
-        image_request: {
-          prompt,
-          aspect_ratio: aspectRatio,
-          style_type: styleType,
-          model,
-          num_images: 1,
-        },
-      }),
-    });
-    if (!response.ok) {
-      let detail = '';
-      try {
-        detail = (await response.text()).trim();
-      } catch {
-        detail = '';
-      }
-      return `Error: Ideogram returned HTTP ${response.status}${detail ? `: ${detail}` : ''}`;
-    }
-    let payload: any;
-    try {
-      payload = await response.json();
-    } catch (e) {
-      return `Error: could not parse Ideogram response: ${String(e)}`;
-    }
-    const first = Array.isArray(payload?.data) ? payload.data[0] : null;
-    const imageUrl = String(first?.url ?? first?.image_url ?? first?.imageUrl ?? '').trim();
-    const inlineBase64 = String(first?.b64_json ?? first?.image_base64 ?? first?.base64 ?? '').trim();
-    let dataBase64 = '';
-    let mimeType = String(first?.mime_type ?? first?.mimeType ?? '').trim().toLowerCase() || 'image/png';
-    if (inlineBase64) {
-      dataBase64 = inlineBase64;
-    } else if (imageUrl) {
-      const imageResponse = await fetch(imageUrl);
-      if (!imageResponse.ok) {
-        return `Error: downloading the generated image returned HTTP ${imageResponse.status}.`;
-      }
-      const bytes = new Uint8Array(await imageResponse.arrayBuffer());
-      if (bytes.byteLength > MAX_IMAGE_BYTES) {
-        return `Error: generated image is too large (> ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)} MB).`;
-      }
-      dataBase64 = bytesToBase64(bytes);
-      const contentType = imageResponse.headers.get('content-type');
-      mimeType = contentType ? contentType.split(';')[0].trim().toLowerCase() : mimeType;
-    } else {
-      return 'Error: Ideogram response did not include an image URL.';
-    }
-    const slug = prompt
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 48) || 'ideogram-image';
-    const fileArtifact: FileArtifact = {
-      filename: `ideogram-${slug}.${imageExtensionForMimeType(mimeType)}`,
-      mimeType,
-      dataBase64,
-    };
-    this.pushChat({
-      role: 'notice',
-      text: `Prepared an image from the prompt. Download it from the card below.`,
-      timestamp: new Date().toISOString(),
-      fileArtifact,
-    });
-    return `Created the image "${fileArtifact.filename}". The user can download it from the card.`;
-  }
-
-  /**
-   * Generate a downloadable .docx from markdown via the offscreen document, then
-   * attach it to a notice message as a fileArtifact (mirrors exportData). The
-   * generated bytes never touch the model — only a short confirmation is returned.
-   */
-  private async createWordDocument(args: Record<string, unknown>): Promise<string> {
-    const title = String(args.title ?? '').trim();
-    const markdown = String(args.markdown ?? '');
-    if (!title && !markdown.trim()) {
-      return 'Error: create_word_document needs a title or markdown content.';
-    }
-    const slug = (String(args.filename ?? '') || title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'document';
-    const result = await generateDocument('docx', title, markdown);
-    if (!result.ok || !result.dataBase64) {
-      return `Error: could not generate the document. ${result.error ?? ''}`.trim();
-    }
-    const fileArtifact: FileArtifact = {
-      filename: `${slug}.docx`,
-      mimeType: result.mimeType ?? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      dataBase64: result.dataBase64,
-    };
-    this.pushChat({
-      role: 'notice',
-      text: `Prepared a Word document: "${title || fileArtifact.filename}". Download it from the card below.`,
-      timestamp: new Date().toISOString(),
-      fileArtifact,
-    });
-    return `Created the Word document "${fileArtifact.filename}". The user can download it from the card.`;
-  }
-
-  private async createPowerpoint(args: Record<string, unknown>): Promise<string> {
-    const title = String(args.title ?? '').trim();
-    const slides = normalizeSlides(args.slides);
-    if (!title && slides.length === 0) {
-      return 'Error: create_powerpoint needs a title and a slides array.';
-    }
-    const slug = (String(args.filename ?? '') || title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'presentation';
-    const result = await generatePresentation(title, slides);
-    if (!result.ok || !result.dataBase64) {
-      return `Error: could not generate the presentation. ${result.error ?? ''}`.trim();
-    }
-    const fileArtifact: FileArtifact = {
-      filename: `${slug}.pptx`,
-      mimeType: result.mimeType ?? 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      dataBase64: result.dataBase64,
-    };
-    this.pushChat({
-      role: 'notice',
-      text: `Prepared a PowerPoint deck: "${title || fileArtifact.filename}" (${slides.length} slide${slides.length === 1 ? '' : 's'}). Download it from the card below.`,
-      timestamp: new Date().toISOString(),
-      fileArtifact,
-    });
-    return `Created the PowerPoint "${fileArtifact.filename}" with ${slides.length} slide(s). The user can download it from the card.`;
-  }
-
   /**
    * The working-state (relevant-subgraph) tier: nodes found relevant to this
    * user turn by embedding search, one hop of edges expanded, excluding
@@ -4893,16 +4499,6 @@ export class AgentRuntime {
           '',
           clip(String(args.body ?? ''), 4000),
         ].join('\n');
-      case 'schedule_task':
-        // The stored instruction later runs unattended as if the user typed it,
-        // so the user must see all of it, not just the title.
-        return (
-          `Schedule "${String(args.title ?? '').slice(0, 120)}" to run ${
-            args.runInMinutes !== undefined ? `in ${String(args.runInMinutes)} minute(s)` : args.runAt ? `at ${String(args.runAt)}` : `on ${JSON.stringify(args.recurrence ?? {})}`
-          }.\nIt will run this instruction without you watching:\n${clip(String(args.prompt ?? ''), 4000)}`
-        );
-      case 'cancel_scheduled_task':
-        return `Cancel scheduled task ${String(args.id ?? '')}.`;
       default:
         return `${name} ${clip(JSON.stringify(args), 2000)}`;
     }
@@ -4929,24 +4525,7 @@ export class AgentRuntime {
 
   private pushChat(message: ChatMessageView): void {
     this.messages.push(message);
-    // In an attended turn, a generated file waits as a card the user clicks to
-    // download. In an unattended (scheduled/triggered) run there is no one to
-    // click it and firing an OS download prompt for every run is its own kind
-    // of annoying (especially with several jobs running), so save it to the
-    // durable, browsable Products store instead.
-    if (this.unattended && message.fileArtifact) void this.saveFileArtifactToProducts(message.fileArtifact);
     this.emit({ type: 'chat_message', message });
-  }
-
-  private async saveFileArtifactToProducts(artifact: FileArtifact): Promise<void> {
-    try {
-      await productSave(artifact.filename, artifact.mimeType, artifact.dataBase64, {
-        sourceTitle: this.unattendedTaskTitle ?? undefined,
-        conversationId: this.currentConversationId ?? undefined,
-      });
-    } catch {
-      // Best-effort — the bytes are still retained in the conversation record either way.
-    }
   }
 
   private notice(text: string): void {

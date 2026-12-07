@@ -21,7 +21,7 @@ import type {
   ToolActivity,
 } from '../shared/types';
 import { ChatPanel } from './ChatPanel';
-import { captureDropFull, describeTypes, dragHasContent, type DroppedItem } from './dropCapture';
+import { captureDropFull, describeTypes, dragHasContent, itemsFromFiles, type DroppedItem } from './dropCapture';
 import { ConversationsScreen } from './ConversationsScreen';
 import { OnboardingScreen } from './OnboardingScreen';
 import { ProjectSwitcher } from './ProjectSwitcher';
@@ -187,6 +187,12 @@ export function Sidebar() {
   // reference every render and defeat the memoization.
   const clearRestoreDraft = useCallback(() => setRestoreDraft(null), []);
   const clearPendingDrop = useCallback(() => setPendingDrop(null), []);
+  // Files picked with "+ Files" open the same uploader a drop does.
+  const addFiles = useCallback((files: File[]) => {
+    void itemsFromFiles(files).then((items) => {
+      if (items.length) setPendingDrop(items);
+    });
+  }, []);
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -434,7 +440,6 @@ export function Sidebar() {
       {dragging && (
         <div class="drop-overlay">
           <div class="drop-overlay-card">
-            <span class="drop-overlay-icon">📎</span>
             <span class="drop-overlay-title">{t('repos.dropOverlay.title')}</span>
             <span class="drop-overlay-note">{t('repos.dropOverlay.note')}</span>
           </div>
@@ -449,7 +454,7 @@ export function Sidebar() {
           </button>
         </div>
       )}
-      <header class="header glass-surface">
+      <header class="header">
         <div class="brand">
           <span class="title" title={`CANChat Agent · build ${__APP_VERSION__}`}>CANChat Agent</span>
           <span class={`status status-${status}`}>
@@ -462,14 +467,29 @@ export function Sidebar() {
             <IconHistory />
           </button>
           <button
-            class="new-chat-btn"
+            class="icon-btn"
             aria-label={t('header.newChat')}
             title={t('header.newChat')}
             onClick={() => send({ type: 'clear_conversation' })}
             disabled={messages.length === 0}
           >
             <IconNew />
-            <span>{t('header.newChatShort')}</span>
+          </button>
+          <button
+            class="icon-btn"
+            aria-label={t('header.knowledge')}
+            title={t('header.knowledge')}
+            onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('notebooks.html') })}
+          >
+            <IconKnowledge />
+          </button>
+          <button
+            class="icon-btn"
+            aria-label={t('header.settings')}
+            title={t('header.settings')}
+            onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('workspace.html#settings') })}
+          >
+            <IconSettings />
           </button>
           <OverflowMenu
             label={t('header.more')}
@@ -511,22 +531,6 @@ export function Sidebar() {
               },
             ]}
           />
-          <button
-            class="icon-btn"
-            aria-label={t('header.knowledge')}
-            title={t('header.knowledge')}
-            onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('notebooks.html') })}
-          >
-            <IconKnowledge />
-          </button>
-          <button
-            class="icon-btn"
-            aria-label={t('header.settings')}
-            title={t('header.settings')}
-            onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('workspace.html#settings') })}
-          >
-            <IconSettings />
-          </button>
         </div>
       </header>
 
@@ -567,11 +571,7 @@ export function Sidebar() {
         </div>
       )}
 
-      <TabContextPanel
-        context={context}
-        send={send}
-        busy={status === 'thinking' || status === 'acting' || status === 'awaiting_approval' || status === 'auth_required'}
-      />
+      <TabContextPanel context={context} send={send} onFiles={addFiles} disabled={configured === false} />
 
       <PlanPanel plan={plan} />
 
@@ -591,7 +591,7 @@ export function Sidebar() {
         disabled={configured === false}
       />
 
-      <ToolActivityPanel activities={activities} />
+      {activities.length > 0 && <ToolActivityPanel activities={activities} />}
 
       {showOnboarding && (
         <OnboardingScreen

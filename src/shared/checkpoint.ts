@@ -5,8 +5,7 @@
 // conversation body is already autosaved each turn, but *in-flight* progress
 // (which step, current plan/findings) was in-memory only and lost on eviction.
 //
-// Single slot: only one task runs at a time (see automation.ts's one-at-a-time
-// gate), so one `ba_inflight` key suffices. Written at each step boundary,
+// Single slot: only one task runs at a time so one `ba_inflight` key suffices. Written at each step boundary,
 // cleared when the task settles. A present checkpoint on service-worker startup
 // means "a task was cut off here".
 // =============================================================================
@@ -25,7 +24,6 @@ export interface InFlightCheckpoint {
   findings: string[];
   lastTaskUrl?: string;
   lastUserText: string;
-  unattended: boolean;
   /** Preserve enforced repository sourcing across service-worker recovery. */
   repoOnlyRepos?: string[];
   webFallbackApproved?: boolean;

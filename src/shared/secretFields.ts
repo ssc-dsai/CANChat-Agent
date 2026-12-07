@@ -16,7 +16,6 @@ import { ENC_PREFIX } from './crypto';
 /** Secret fields on the top-level Settings record (`ba_settings`). Sealed by the vault. */
 export const SETTINGS_SECRET_FIELDS = [
   'apiKey',
-  'ideogramApiKey',
   'embeddingApiKey',
   'transcriptionApiKey',
   'awsSessionToken',

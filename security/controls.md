@@ -163,8 +163,8 @@ authorized endpoint allow-list rather than any user-supplied URL.
 
 ### SC-8 — Transmission Confidentiality and Integrity (+ SC-8(1))
 All model/embedding/MCP traffic carries sensitive data. **SC-8(1) cryptographic protection** (TLS) is a
-PBMM requirement — assess TLS enforcement. Note the tool **permits `http://` for local endpoints and the
-bundled CORS proxy**; confirm this is constrained to loopback and never used for remote endpoints.
+PBMM requirement — assess TLS enforcement. Note the tool **permits `http://` for local endpoints**;
+confirm this is constrained to loopback and never used for remote endpoints.
 
 ### SC-12 / SC-13 — Cryptographic Key Management & Cryptographic Protection
 PBMM requires **CMVP/FIPS 140-validated** cryptography where crypto is used. The app relies on platform
@@ -248,10 +248,10 @@ capabilities/permissions can be disabled or scoped (overlaps AC-6).
 
 ### CM-8 — System Component Inventory
 Assess the inventory of bundled third-party components (e.g., `marked`, `dompurify`,
-`pdfjs-dist`, `docx`, `fflate`, `preact`) and their provenance.
+`pdfjs-dist`, `fflate`, `preact`) and their provenance.
 
 ### CM-10 / CM-11 — Software Usage & User-Installed Software
-The extension is user-installed and may load the optional **Word add-in** and connect **user-specified
+The extension is user-installed and may connect **user-specified
 MCP servers**. Assess the governance around what the user can attach/run.
 
 ---
@@ -292,8 +292,8 @@ process for acting on findings.
 
 ### MP-5 — Media Transport
 **Backup/export** produces a portable file containing the **API key, settings, memory (PII), and
-repositories**. Assess how this exported media is protected in transit/handoff (e.g., to the Word add-in
-or another device) — for Protected B this is a significant exposure.
+repositories**. Assess how this exported media is protected in transit/handoff (e.g., to
+another device) — for Protected B this is a significant exposure.
 
 ### MP-6 — Media Sanitization
 Assess that **clear/delete** functions (clear conversation, delete repo/doc, forget memory, clear all
