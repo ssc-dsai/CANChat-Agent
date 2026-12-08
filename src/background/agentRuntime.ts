@@ -3575,7 +3575,7 @@ export class AgentRuntime {
         const caps = this.scopedCapabilities(await getCapabilities());
         const resolved = resolveMcpServer(caps, String(args.server), this.userMessageUrls());
         if (!resolved) {
-          return `Error: "${String(args.server)}" is not a registered MCP server. Use a hint name from Settings → Hints, or a server URL the user typed in chat.`;
+          return `Error: "${String(args.server)}" is not a registered MCP server. Use a server name from the known sites directory, or a server URL the user typed in chat.`;
         }
         // Use auth config from capability when available.
         const mcpCap = caps.find((c) => c.mcpUrl === resolved.endpoint || c.name.toLowerCase() === String(args.server).toLowerCase());
@@ -3605,7 +3605,7 @@ export class AgentRuntime {
         const caps = this.scopedCapabilities(await getCapabilities());
         const resolved = resolveMcpServer(caps, String(args.server), this.userMessageUrls());
         if (!resolved) {
-          return `Error: "${String(args.server)}" is not a registered MCP server. Use a hint name from Settings → Hints, or a server URL the user typed in chat.`;
+          return `Error: "${String(args.server)}" is not a registered MCP server. Use a server name from the known sites directory, or a server URL the user typed in chat.`;
         }
         const mcpCap = caps.find((c) => c.mcpUrl === resolved.endpoint || c.name.toLowerCase() === String(args.server).toLowerCase());
         const mcpAuth = mcpCap ? resolveAuth(mcpCap) : null;

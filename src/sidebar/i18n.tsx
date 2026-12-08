@@ -374,7 +374,6 @@ const EN: Dict = {
   'workspace.nav.knowledge': 'Knowledge bases',
   'workspace.nav.memory': 'Memory',
   'workspace.nav.skills': 'Skills',
-  'workspace.nav.tools': 'Tools',
   'workspace.nav.models': 'Models',
   'workspace.nav.data': 'Data',
   'workspace.nav.image': 'Image',
@@ -493,7 +492,7 @@ const EN: Dict = {
   'settings.testConnection': 'Test connection',
   'settings.playbookIndexUrl': 'App playbook library URL',
   'settings.playbookIndexUrlNote':
-    'Where the Skills panel’s “App playbook library” looks for installable skills — a JSON index listing SKILL.md files. Leave blank to use the built-in default.',
+    'Where the Skills panel’s “App playbook library” looks for installable skills — a GitHub repository with an index.json at its root, or a direct link to a JSON index listing SKILL.md files. Leave blank to use the built-in default.',
   'settings.playbookIndexUrlReset': 'Reset to default',
   // History overlay
   'conversations.title': 'Conversation history',
@@ -886,7 +885,6 @@ const FR: Dict = {
   'workspace.nav.knowledge': 'Bases de connaissances',
   'workspace.nav.memory': 'Mémoire',
   'workspace.nav.skills': 'Compétences',
-  'workspace.nav.tools': 'Outils',
   'workspace.nav.models': 'Modèles',
   'workspace.nav.data': 'Données',
   'workspace.nav.image': 'Image',
@@ -1006,7 +1004,7 @@ const FR: Dict = {
   'settings.testConnection': 'Tester la connexion',
   'settings.playbookIndexUrl': 'URL de la bibliothèque de guides d’applications',
   'settings.playbookIndexUrlNote':
-    'Emplacement consulté par la « Bibliothèque de guides » du panneau Compétences pour les compétences installables — un index JSON listant des fichiers SKILL.md. Laissez vide pour utiliser la valeur par défaut intégrée.',
+    'Emplacement consulté par la « Bibliothèque de guides » du panneau Compétences pour les compétences installables — un dépôt GitHub contenant un fichier index.json à sa racine, ou un lien direct vers un index JSON listant des fichiers SKILL.md. Laissez vide pour utiliser la valeur par défaut intégrée.',
   'settings.playbookIndexUrlReset': 'Réinitialiser',
   // Historique
   'conversations.title': 'Historique des conversations',

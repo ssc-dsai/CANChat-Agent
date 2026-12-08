@@ -128,26 +128,18 @@ Notes:
   <sub><em>Workspace → Models → Advanced: agent behaviour, auto-retry on rate limits (429), and separate embedding/transcription endpoints — all optional.</em></sub>
 </p>
 
-### 3.1 Subscription providers (GitLab Duo, xAI)
-
-Below the connection form, **Workspace → Models → Subscription Providers**
-lists GitLab Duo and xAI/SuperGrok. GitLab Duo remains blocked pending a
-sanctioned, live-verified third-party inference path. xAI uses a separately
-billed API key; SuperGrok OAuth is not documented for third-party clients. See
-**[docs/providers.md](docs/providers.md)** for setup and the security model.
-
 ## 4. A tour of the sidebar
 
 ### 4.1 Header
 
-**CANChat Agent · status · History · New chat · Knowledge bases · Settings · More (⋯)**
+**CANChat Agent · status · New chat · History · Knowledge bases · Settings · More (⋯)**
 
 The status pill is color-coded: neutral **Idle**, purple **Thinking…/Using browser…**, amber **Paused / Waiting for approval / Login required**, red **Error**. At rest it shows as a quiet dot + label; the filled pill (with a gentle pulse) appears only while the agent is working or needs you.
 
+- **New chat** (filled pencil button, first in the row) — start a fresh conversation. This stops any running task and clears the chat view, but the previous conversation is **kept in History** (it is not deleted), so you can reopen it later. Starting fresh also keeps the agent's context (and your token spend) from growing with every exchange.
 - **History** (clock icon) — open the saved-conversation list (search, sort, labels).
-- **New chat** (pencil icon) — start a fresh conversation. This stops any running task and clears the chat view, but the previous conversation is **kept in History** (it is not deleted), so you can reopen it later. Starting fresh also keeps the agent's context (and your token spend) from growing with every exchange.
 - **Knowledge bases** (book icon) — opens the full-tab knowledge-base page, where you browse, add to, export and delete your on-device knowledge bases.
-- **⚙ Settings** — opens the full-tab **Workspace**, where all configuration lives: Models (connection + advanced), Skills, Tools, Memory, Projects, Audit, and Settings (language, playbook library, Backup & Restore). Its nav also links to Knowledge bases.
+- **⚙ Settings** — opens the full-tab **Workspace**, where all configuration lives: Models (connection + advanced), Skills, Memory, Projects, Audit, and Settings (language, playbook library, Backup & Restore). Its nav also links to Knowledge bases.
 - **⋯ More** — the overflow menu holding the less-frequent actions:
   - **A− / A+** — adjust the panel's text size (scales the whole sidebar); click the percentage to reset to 100%. The choice persists across sessions.
   - **Save conversation** — download the current conversation as an HTML file.
@@ -290,7 +282,7 @@ Everything CANChat Agent stores on your device — your **endpoint settings**, *
 
 <p align="center">
   <img src="docs/usability/screenshots/09-settings-data-tab.png" alt="Workspace Settings page with language, playbook library URL, and Backup &amp; Restore" width="700"><br>
-  <sub><em>Workspace → Settings: interface language, the App playbook library URL, and Backup &amp; Restore. Known sites live on the Tools page; memory controls on the Memory page.</em></sub>
+  <sub><em>Workspace → Settings: interface language, the App playbook library URL, and Backup &amp; Restore. Memory controls live on the Memory page.</em></sub>
 </p>
 
 - **Settings → Backup & Restore → Export backup** saves `canchat-agent-backup-<date>.json` (a Save As dialog lets you choose the name and folder). By default it includes your **API key**, so the file holds a live credential — store it securely. Untick **Include API key** to export everything except the key.
@@ -343,7 +335,7 @@ https://wiki.internal.example.com/search?q={query}
 
 ### 5.4 Managing entries
 
-**Settings → Known sites**: add, edit (✎), and delete (✕) entries, with **Import JSON** / **Export JSON** for bulk loading and sharing. Import merges by name — an imported entry replaces an existing entry with the same name, everything else is appended.
+There is no editor screen for the directory. Entries saved by earlier versions keep working, and entries travel with **Backup & Restore** (the `ba_capabilities` list in the backup file). To use an MCP server that isn't in the directory, paste its URL in chat. For a site you return to often, write a **skill** that names the URL and the steps ([§6](#6-skills--reusable-procedures)).
 
 A starter set showing the range — an authenticated work system, an API explorer, and public data services:
 
@@ -472,7 +464,7 @@ The problem: a site like [marinetraffic.com](https://www.marinetraffic.com/) is 
 
 **Reuse:** the playbook is scoped to the site's origin (e.g. `marinetraffic.com`). Whenever you're on that site afterward, its instructions load **automatically** — no slash command, no description-matching. Ask "pan the map to the English Channel and zoom in" and the agent already knows how this app's map is driven.
 
-**Curated library:** **Settings → Skills → App playbook library** offers ready-made playbooks for common apps (Outlook on the web, Outlook.com, Gmail, MarineTraffic, Jira Cloud). Click **Add** and it installs as an origin-bound playbook that auto-activates on that site — a starting point you can then refine with `/learn` or edit by hand.
+**Curated library:** **Settings → Skills → App playbook library** offers ready-made playbooks for common apps (Outlook on the web, Outlook.com, Gmail, MarineTraffic, Jira Cloud), plus the skills listed in `index.json` at the root of the library repository — by default [ssc-dsai/CANChat-Agent-Skills](https://github.com/ssc-dsai/CANChat-Agent-Skills). Click **Add** and it installs as an origin-bound playbook that auto-activates on that site — a starting point you can then refine with `/learn` or edit by hand.
 
 **Re-learning:** there's one playbook per site. Running `/learn` again on a site you've already taught loads the current playbook into the exploration, asks the agent to *refine* it, and replaces the existing one when saved — so re-learning improves a playbook rather than piling up duplicates.
 
@@ -480,7 +472,7 @@ Playbooks appear in **Settings → Skills** with an `[app: <site>]` badge; edit 
 
 ### 6.7 Managing skills
 
-**Settings → Skills**: the same management model as Known sites — add/edit/delete, **Import JSON** / **Export JSON**, merge-by-name on import. Names must be lowercase-kebab and unique. A skill can also be **pinned as a toolbar button** (give it a button label and tick "Show as a button") for one-click launching.
+**Settings → Skills**: add/edit/delete, **Import JSON** / **Export JSON**, merge-by-name on import. Names must be lowercase-kebab and unique. A skill can also be **pinned as a toolbar button** (give it a button label and tick "Show as a button") for one-click launching.
 
 <p align="center">
   <img src="docs/user-guide/screenshots/03-skill-form.png" alt="Skill editor form with name, description, site binding, and instructions fields" width="700"><br>
@@ -553,7 +545,7 @@ The mechanics:
 | "Model request timed out after 120s" | The endpoint accepted the request but never answered — typical of an overloaded local model. Try a smaller model or raise max tokens limits server-side. |
 | Task seems stuck | **Stop** aborts the current step including in-flight model requests; 🗑 clears everything. Both always return control. |
 | A tab shows **blocked** / **unsupported** | `blocked` = site access restricted (the inline card or "Allow this site" fixes it); `unsupported` = the browser won't let any extension read it (`chrome://` pages, Web Store, some PDFs). |
-| Agent answers without using the browser when it should | Say so explicitly ("check my open tabs", "search the web for…"), add the site to Known sites, or write a skill that names the tools to use. |
+| Agent answers without using the browser when it should | Say so explicitly ("check my open tabs", "search the web for…"), or write a skill that names the tools to use. |
 | Long task dies when the sidebar closes | The background service worker is kept alive by the open sidebar. Keep the panel open during long tasks. |
 | Skill didn't auto-trigger | Sharpen its description (see [§6.3](#63-two-ways-to-trigger-a-skill)) or force it with `/name`. |
 | Error right after sending a snapshot | Your endpoint/model isn't vision-capable — it rejected the image content. Switch to a multimodal model or discard the snapshot. |

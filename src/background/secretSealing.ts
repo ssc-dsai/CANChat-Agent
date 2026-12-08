@@ -134,7 +134,7 @@ export async function unsealCapabilities(list: CapabilityRegistryEntry[]): Promi
 
 // --- Credential records under their own storage keys --------------------------
 
-/** Encrypt the secret fields of a Graph / provider / AWS SSO token record. */
+/** Encrypt the secret fields of a Graph / AWS SSO token record. */
 export async function sealTokenRecord<T extends object>(kind: TokenRecordKind, record: T): Promise<T> {
   return sealFields(record, TOKEN_RECORD_SECRET_FIELDS[kind]);
 }

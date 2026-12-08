@@ -18,6 +18,18 @@ test.describe('header overflow menu', () => {
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
   });
 
+  test('New chat is the first header control and starts a fresh thread', async ({ sidebar }) => {
+    await sidebar.setViewportSize({ width: 400, height: 700 });
+    const newChat = sidebar.locator('.header-controls > *').first();
+    await expect(newChat).toHaveAccessibleName(/^New chat/);
+    await expect(newChat).toBeDisabled(); // nothing to clear yet
+
+    await sendChat(sidebar, 'Please summarize the current page.');
+    await expect(sidebar.locator('.msg-assistant', { hasText: 'SUMMARY_OK' })).toBeVisible();
+    await newChat.click();
+    await expect(sidebar.locator('.msg-assistant')).toHaveCount(0);
+  });
+
   test('menu opens, scales text without closing, and closes on Escape', async ({ sidebar }) => {
     await sidebar.setViewportSize({ width: 400, height: 700 });
     const trigger = sidebar.getByRole('button', { name: 'More actions' });

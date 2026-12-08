@@ -10,9 +10,21 @@
 // Each entry points at a SKILL.md via `file` (resolved relative to the index URL)
 // or an absolute `url`. `origin` is optional (makes it an app playbook).
 
-/** The bundled default index — the skills/ folder in the project repo. */
-export const DEFAULT_PLAYBOOK_INDEX_URL =
-  'https://raw.githubusercontent.com/ScottSyms/CANAgent/main/skills/index.json';
+import { rawGithubUrl } from './skillImport';
+
+/** The default library: a GitHub repository with `index.json` at its root. */
+export const DEFAULT_PLAYBOOK_INDEX_URL = 'https://github.com/ssc-dsai/CANChat-Agent-Skills';
+
+/**
+ * The URL to actually fetch for a configured library URL. A bare GitHub
+ * repository link means `index.json` at the root of its default branch; a
+ * GitHub file link becomes its raw URL; anything else is used as given.
+ */
+export function playbookIndexFetchUrl(url: string): string {
+  const repo = /^https?:\/\/github\.com\/([^/?#]+)\/([^/?#]+?)(?:\.git)?\/?$/i.exec(url.trim());
+  if (repo) return `https://raw.githubusercontent.com/${repo[1]}/${repo[2]}/HEAD/index.json`;
+  return rawGithubUrl(url);
+}
 
 export interface RemotePlaybook {
   name: string;

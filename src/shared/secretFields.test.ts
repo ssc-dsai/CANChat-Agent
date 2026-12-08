@@ -169,7 +169,6 @@ describe('dropVaultCiphertext', () => {
 describe('storage key classification', () => {
   it('recognises token-record keys', () => {
     expect(tokenRecordKindForKey('graphTokens')).toBe('graph');
-    expect(tokenRecordKindForKey('ba_provider_tokens_gitlab-duo')).toBe('provider');
     expect(tokenRecordKindForKey('ba_aws_sso_https://d-1.awsapps.com/start')).toBe('awsSso');
     expect(tokenRecordKindForKey('ba_aws_sso_creds_1_r_https://x')).toBeNull();
     expect(tokenRecordKindForKey('ba_settings')).toBeNull();

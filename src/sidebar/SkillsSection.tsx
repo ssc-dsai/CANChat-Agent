@@ -3,6 +3,7 @@ import { CURATED_PLAYBOOKS, type CuratedPlaybook } from '../shared/curatedPlaybo
 import {
   DEFAULT_PLAYBOOK_INDEX_URL,
   parsePlaybookIndex,
+  playbookIndexFetchUrl,
   type RemotePlaybook,
 } from '../shared/playbookIndex';
 import {
@@ -111,9 +112,9 @@ export function SkillsSection() {
 
   // Poll the hosted playbook index for installable skills.
   const fetchIndex = async (url: string) => {
-    const target = rawGithubUrl(url.trim());
+    const target = playbookIndexFetchUrl(url);
     if (!/^https?:\/\//.test(target)) {
-      setRemoteErr('Enter an http(s) URL to a playbook index (JSON).');
+      setRemoteErr('Enter a GitHub repository URL or an http(s) URL to a playbook index (JSON).');
       setRemote([]);
       return;
     }
@@ -122,7 +123,7 @@ export function SkillsSection() {
     try {
       const res = await fetch(target);
       if (!res.ok) {
-        setRemoteErr(`Could not load the index (HTTP ${res.status}).`);
+        setRemoteErr(res.status === 404 ? `No playbook index found at ${target}.` : `Could not load the index (HTTP ${res.status}).`);
         setRemote([]);
         return;
       }
@@ -623,7 +624,7 @@ export function SkillsSection() {
       {showLibrary && (
         <div class="site-form skills-form skills-library">
           <label class="field">
-            <span>Playbook index URL — polled for installable skills</span>
+            <span>Library URL — a GitHub repository or a JSON index of installable skills</span>
             <input
               type="url"
               class="chat-input"

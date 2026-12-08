@@ -21,8 +21,8 @@
 //
 // Storage: the client registration and OIDC access/refresh tokens live in
 // chrome.storage.local, keyed by start URL (one token serves every permission
-// set in an Identity Center instance) — same trust level as the provider tokens
-// in providers/tokenStore.ts. When the encryption vault is unlocked the client
+// set in an Identity Center instance) — same trust level as the Graph
+// tokens in graphAuth.ts. When the encryption vault is unlocked the client
 // secret and OIDC tokens are sealed at rest (shared/secretFields.ts); while it
 // is locked a sealed session reads as "not signed in". The role
 // credentials (~hours) live in chrome.storage.session: in memory only, survive

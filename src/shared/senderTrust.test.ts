@@ -74,7 +74,6 @@ describe('authorizeRuntimeMessage gating table', () => {
     'memory_graph_get',
     'project_set_active',
     'test_connection',
-    'provider_connect',
     'aws_sso_sign_in',
     'stop_task',
     'transcribe_audio',

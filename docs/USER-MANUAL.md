@@ -549,7 +549,7 @@ and **Learn mode**. Language (Auto / English / Français) is in
 
 Click **Settings** (gear icon) in the side-panel header — it opens the
 **Workspace**, a full browser tab where all configuration lives. Model and
-agent options are on the **Models** page; skills, knowledge bases, tools,
+agent options are on the **Models** page; skills, knowledge bases,
 memory, and backup each have their own page (described below).
 
 ### Models page — connection
@@ -595,8 +595,10 @@ section never reverts the other. Settings take effect on Save.
 
 Manage reusable skills and app playbooks — see [§5.6](#56-skills). The **App
 playbook library** here also polls a configurable **playbook index** (a hosted
-JSON list of installable `SKILL.md` files; defaults to the project's `skills/`
-folder) so listed skills install with one click.
+JSON list of installable `SKILL.md` files) so listed skills install with one click. The
+URL can be a GitHub repository with an `index.json` at its root, or a direct link
+to an index file; it defaults to
+<https://github.com/ssc-dsai/CANChat-Agent-Skills>.
 
 ### Knowledge bases page
 
@@ -604,18 +606,17 @@ Your on-device page collections, with document/chunk counts and delete controls.
 Upload files or capture pages into a named base, then ask questions across them —
 see [§5.7](#57-knowledge-bases).
 
-### Tools, Memory, and Settings pages
+### Memory and Settings pages
 
-The remaining device-data areas each have a Workspace page: **Tools** (known
-sites and MCP tool servers), **Memory**, and **Settings** (language, the App
+The remaining device-data areas each have a Workspace page: **Memory** and **Settings** (language, the App
 playbook library URL, and Backup & Restore):
 
 ![Workspace — Settings page](usability/screenshots/09-settings-data-tab.png)
 
-- **Known sites** (Tools page) — a directory of sites worth checking first. Each entry has a
-  name, a web address (optional), a description, an optional search shortcut
-  (a URL with `{query}` in it), and optionally a **tool server (MCP endpoint)**
-  with a token. The agent consults this before falling back to a web search.
+- **Known sites** — a directory of sites and MCP tool servers the agent checks
+  before a web search. It no longer has an editor page: entries saved by earlier
+  versions keep working and travel with Backup & Restore. For new sites, write a
+  skill that names the site.
 - **Memory** (Memory page) — toggle **"Remember things about me (stored only on this device)."**
   When on, the agent builds a small personal knowledge graph. Two kinds of things
   get saved automatically after each turn: durable facts about you (work,
@@ -663,7 +664,7 @@ playbook library URL, and Backup & Restore):
 The Workspace is the full-tab console the **Settings** gear opens: the same
 conversation plus a dedicated page per management area — **Chat**,
 **Knowledge bases** (opens the knowledge-base page), **Projects**, **Memory**,
-**Skills**, **Tools**, **Models**, **Audit**, and **Settings**
+**Skills**, **Models**, **Audit**, and **Settings**
 (language, playbook library, Backup & Restore) — alongside result viewers for
 data tables and images. **Models** carries the connection card, the
 **Encryption vault** (see below), the full **Advanced** section, and **Model
@@ -763,7 +764,7 @@ is active governs:
   project (plus any never assigned to one).
 - **Memory** — facts you (or the agent) save while a project is active are tagged
   to it, and stay invisible while a different project is active.
-- **Skills and known sites/capabilities** — anything you explicitly assign to a
+- **Skills** — anything you explicitly assign to a
   project (an optional field on the add/edit form, shown once you have at least
   one project) behaves the same way.
 
@@ -792,7 +793,7 @@ Each is a request you type into the composer; the agent handles the steps.
 | **Combine data with documents** | "Which projects went over budget, and what do their status reports say?" | Queries the loaded dataset for the exact answer, then searches saved pages for matching narrative, and cites both. |
 | **Run browser automation** | "Open the compose window and start a draft to …" | Maps the page, then asks approval before each click/type/submit. |
 | **Teach a new app** | "/learn" on a site you use often. | Explores the app and saves an app playbook for next time. |
-| **Connect an MCP service** | Add the MCP server under Known sites, then "Use the <name> tools to …" | Lists the server's tools and calls them (with approval). |
+| **Connect an MCP service** | Paste the server's URL: "Use the tools at <url> to …" | Lists the server's tools and calls them (with approval). |
 
 > **📷 Screenshots to capture manually — credentialed integrations.** Two
 > workflows depend on real accounts/servers and can't be reproduced in the
@@ -809,7 +810,7 @@ Each is a request you type into the composer; the agent handles the steps.
 >   files via SharePoint/OneDrive) — no setup or token. *Why manual:* needs a live
 >   session; the mail side uses Outlook's web endpoint and is best-effort, falling
 >   back to the `/search-mail` skill.
-> - **A live MCP tool call.** After registering an MCP server under Known sites and
+> - **A live MCP tool call.** After giving the agent an MCP server's URL and
 >   asking the agent to use it, you'll see the tool-discovery step, an **Approve
 >   action?** card for `call_mcp_tool`, and the result. *Why manual:* needs a real
 >   reachable MCP server and token. *Suggested file:*
@@ -1006,8 +1007,8 @@ to and pauses for you to sign in when needed.
 reusable instruction you invoke with `/name`. An app playbook is a skill bound to
 a website that loads automatically when you're on that site.
 
-**What are MCP and WebMCP?** MCP connects the agent to an external tool server you
-register under Known sites. WebMCP lets the agent use tools a web page exposes
+**What are MCP and WebMCP?** MCP connects the agent to an external tool server whose
+URL you give it in chat. WebMCP lets the agent use tools a web page exposes
 itself. Both external/page tool calls require your approval.
 
 **Where did my conversation go when I clicked the compose icon?** Nowhere — "New
@@ -1058,7 +1059,6 @@ Edge) version 116+.
 | Endpoint, key, model, Azure version | **Models** |
 | Behaviour, temperature, max tokens, custom instructions, embeddings, transcription, SharePoint, Graph | **Models → Advanced** |
 | Skills & app playbooks | **Skills** |
-| Known sites & tool servers | **Tools** |
 | Memory toggle & editor | **Memory** |
 | Knowledge bases | **Knowledge** |
 | Language, playbook library URL, backup/restore | **Settings** |
@@ -1153,7 +1153,7 @@ state-changing step.
   retrieval, and LLM reranking on knowledge-base search ✅ (`hybridSearch.ts`,
   `keywordSearch.ts`, `agentRuntime.ts`)
 - Capability Registry (bookmarks, MCP servers, known sites) incl. MCP servers ✅
-  (`CapabilitiesSection.tsx`, `mcpClient.ts`)
+  (`capabilities.ts`, `mcpClient.ts`)
 - WebMCP bridge (page-exposed tools) ✅ (`webmcpBridge.ts`)
 - SharePoint search via signed-in session ✅ (`schemas.ts`, runtime)
 - Skills, app playbooks, `/learn`, curated playbook library (Outlook OWA/Live,

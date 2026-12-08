@@ -44,12 +44,11 @@ export function ssoConfigFromSettings(s: SsoFields): AwsSsoConfig | null {
 
 /**
  * Whether a saved connection has everything it needs to make a request:
- * a model plus a subscription, an SSO config, or an endpoint and API key.
+ * a model plus an SSO config or an endpoint and API key.
  * Bedrock Mantle derives its endpoint from the region when baseUrl is blank.
  */
 export function isConnectionConfigured(s: Settings | undefined): boolean {
   if (!s?.model) return false;
-  if (s.subscriptionProvider) return true;
   if (usesAwsSso(s)) return ssoConfigFromSettings(s) !== null;
   return Boolean((s.baseUrl || s.bedrockMantle) && s.apiKey);
 }

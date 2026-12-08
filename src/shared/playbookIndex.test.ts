@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePlaybookIndex, resolvePlaybookUrl } from './playbookIndex';
+import { DEFAULT_PLAYBOOK_INDEX_URL, parsePlaybookIndex, playbookIndexFetchUrl, resolvePlaybookUrl } from './playbookIndex';
 
 const BASE = 'https://raw.githubusercontent.com/ScottSyms/CANAgent/main/skills/index.json';
 
@@ -19,6 +19,28 @@ describe('resolvePlaybookUrl', () => {
   it('returns null when neither is usable', () => {
     expect(resolvePlaybookUrl({}, BASE)).toBeNull();
     expect(resolvePlaybookUrl({ url: 'ftp://x' }, BASE)).toBeNull();
+  });
+});
+
+describe('playbookIndexFetchUrl', () => {
+  const RAW = 'https://raw.githubusercontent.com/ssc-dsai/CANChat-Agent-Skills/HEAD/index.json';
+
+  it('resolves a GitHub repository link to its root index.json', () => {
+    expect(playbookIndexFetchUrl(DEFAULT_PLAYBOOK_INDEX_URL)).toBe(RAW);
+    expect(playbookIndexFetchUrl(` ${DEFAULT_PLAYBOOK_INDEX_URL}/ `)).toBe(RAW);
+    expect(playbookIndexFetchUrl(`${DEFAULT_PLAYBOOK_INDEX_URL}.git`)).toBe(RAW);
+  });
+
+  it('rewrites file links and leaves direct index URLs alone', () => {
+    expect(playbookIndexFetchUrl('https://github.com/o/r/blob/main/skills/index.json')).toBe(
+      'https://raw.githubusercontent.com/o/r/main/skills/index.json',
+    );
+    expect(playbookIndexFetchUrl('https://host.example/index.json')).toBe('https://host.example/index.json');
+  });
+
+  it('gives relative entries a raw URL next to the index', () => {
+    const [entry] = parsePlaybookIndex('[{"name":"a","file":"a.md"}]', RAW);
+    expect(entry.url).toBe('https://raw.githubusercontent.com/ssc-dsai/CANChat-Agent-Skills/HEAD/a.md');
   });
 });
 

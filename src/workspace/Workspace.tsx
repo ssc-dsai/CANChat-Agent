@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { BackgroundEvent } from '../shared/messages';
 import type { AgentStatus, ChatMessageView, DataExport, FileArtifact, PlanView } from '../shared/types';
-import { CapabilitiesSection } from '../sidebar/CapabilitiesSection';
 import { SkillsSection } from '../sidebar/SkillsSection';
 import { useT } from '../sidebar/i18n';
 import { ConsoleSettingsPage } from './ConsoleSettingsPage';
 import { ModelProfilesSection } from './ModelProfilesSection';
 import { ModelSection } from './ModelSection';
-import { ProvidersSection } from './ProvidersSection';
 import { VaultSection } from './VaultSection';
 import { AdvancedSettingsSection } from './AdvancedSettingsSection';
 import { DataViewer } from './DataViewer';
@@ -17,8 +15,8 @@ import { MemorySection } from '../sidebar/MemorySection';
 import { ProjectsPage } from './ProjectsPage';
 import { AuditPage } from './AuditPage';
 
-type WorkspaceView = 'chat' | 'projects' | 'tools' | 'skills' | 'models' | 'memory' | 'audit' | 'data' | 'image' | 'settings';
-const VALID_VIEWS: WorkspaceView[] = ['chat', 'projects', 'tools', 'skills', 'models', 'memory', 'audit', 'data', 'image', 'settings'];
+type WorkspaceView = 'chat' | 'projects' | 'skills' | 'models' | 'memory' | 'audit' | 'data' | 'image' | 'settings';
+const VALID_VIEWS: WorkspaceView[] = ['chat', 'projects', 'skills', 'models', 'memory', 'audit', 'data', 'image', 'settings'];
 
 function initialView(): WorkspaceView {
   const fromHash = location.hash.slice(1) as WorkspaceView;
@@ -111,8 +109,6 @@ export function Workspace() {
     switch (view) {
       case 'projects':
         return <ProjectsPage />;
-      case 'tools':
-        return <CapabilitiesSection defaultOpen />;
       case 'skills':
         return (
           <div class="ws-skills-page">
@@ -126,7 +122,6 @@ export function Workspace() {
             <VaultSection />
             <AdvancedSettingsSection />
             <ModelProfilesSection />
-            <ProvidersSection />
           </div>
         );
       case 'memory':
@@ -218,7 +213,6 @@ export function Workspace() {
           <div class="ws-nav-group" role="group" aria-label={t('workspace.nav.group.agent')}>
             {navBtn('memory', memoryToReview > 0 ? `${t('workspace.nav.memory')} (${memoryToReview})` : t('workspace.nav.memory'))}
             {navBtn('skills', t('workspace.nav.skills'))}
-            {navBtn('tools', t('workspace.nav.tools'))}
           </div>
           <div class="ws-nav-group" role="group" aria-label={t('workspace.nav.group.admin')}>
             {navBtn('models', t('workspace.nav.models'))}

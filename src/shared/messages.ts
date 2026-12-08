@@ -26,10 +26,7 @@ import type {
 } from './types';
 import type { DocGraph } from './docGraph';
 import type { NerSpan } from './nerAggregate';
-import type { ProviderId } from './providerIds';
 import type { AwsSsoConfig } from './awsSso';
-
-export type { ProviderId };
 
 /** Commands sent from the sidebar to the background over a long-lived port. */
 export type SidebarCommand =
@@ -221,20 +218,7 @@ export type RuntimeRequest =
   | { type: 'project_create'; name: string; color?: string }
   | { type: 'project_update'; id: string; name?: string; color?: string }
   | { type: 'project_delete'; id: string }
-  | { type: 'project_set_active'; id: string | null }
-  // Subscription-provider connections (src/background/providers/) — GitLab
-  // Duo, xAI/SuperGrok. One handler per verb, dispatched by provider id in
-  // the service worker so this stays a thin, provider-agnostic routing layer
-  // (see providers/registry.ts).
-  | { type: 'provider_list' }
-  | { type: 'provider_connect'; provider: ProviderId }
-  | { type: 'provider_complete_oauth'; provider: ProviderId }
-  | { type: 'provider_disconnect'; provider: ProviderId }
-  | { type: 'provider_status'; provider: ProviderId }
-  | { type: 'provider_account'; provider: ProviderId }
-  | { type: 'provider_models'; provider: ProviderId }
-  | { type: 'provider_quota'; provider: ProviderId }
-  | { type: 'provider_refresh'; provider: ProviderId };
+  | { type: 'project_set_active'; id: string | null };
 
 /** One picked file on its way into a repository (see shared/uploadFile.ts). */
 export interface UploadFile {

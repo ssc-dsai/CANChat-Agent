@@ -14,11 +14,13 @@ and run as-is.
 
 ## The playbook index
 
-[`index.json`](index.json) is the **hosted playbook index** — a list of the installable
+[`index.json`](index.json) is a **playbook index** — a list of the installable
 `SKILL.md` files in this folder. The app's **App playbook library** (Settings → Skills)
-polls it and offers each listed skill as a one-click install. The index URL is
-configurable in that panel; it defaults to this file
-(`…/ScottSyms/CANAgent/main/skills/index.json`). Format:
+fetches an index and offers each listed skill as a one-click install. The library URL is
+configurable in that panel and may be a GitHub repository (its root `index.json` is used)
+or a direct link to an index file. It defaults to
+[ssc-dsai/CANChat-Agent-Skills](https://github.com/ssc-dsai/CANChat-Agent-Skills), not to
+this folder. Format:
 
 ```json
 { "playbooks": [

@@ -253,9 +253,7 @@ reused sidebar sections render styled): `Workspace.tsx` (shell + nav, mirrors th
 conversation state over the `Port`). Nav pages: **Chat** (composer, same as the side
 panel), **Projects** (`ProjectsPage.tsx` — full CRUD + active-project switch;
 see §9 *Projects*), **Knowledge bases** (a nav link to `notebooks.html` — `NotebooksWorkspace.tsx`),
-**Memory** (`MemoryPage.tsx` — see §9), **Skills** (`SkillsSection`, reused), **Tools**
-(`CapabilitiesSection`, reused, opened with `defaultOpen` so the console isn't a
-collapsed accordion on load), **Models** (`ModelSection.tsx` — the connection card
+**Memory** (`MemoryPage.tsx` — see §9), **Skills** (`SkillsSection`, reused), **Models** (`ModelSection.tsx` — the connection card
 (endpoint/key/model/Azure version), `AdvancedSettingsSection.tsx` — the
 behaviour / generation / retrieval / connected-services groups, and
 `ModelProfilesSection.tsx` below them for named alternate-endpoint profiles and
@@ -267,10 +265,8 @@ can't revert the other's),
 (`DataViewer.tsx`, over `export_data` results), **Image** (`ImageViewer.tsx`, full-size
 snapshots), and **Settings** (`ConsoleSettingsPage.tsx` — language switcher,
 the App playbook library index URL, + reused `BackupRestoreSection`, also opened
-with `defaultOpen`). The reused sidebar sections (`CapabilitiesSection`,
-`BackupRestoreSection`) take an optional `defaultOpen` prop so the same component
-collapses in the sidebar's stacked accordion but starts expanded as a dedicated
-console page. **The Workspace is the settings surface**: the sidebar's tabbed
+with `defaultOpen`). `BackupRestoreSection` takes an optional `defaultOpen` prop so it starts
+expanded as a dedicated console page. **The Workspace is the settings surface**: the sidebar's tabbed
 `SettingsScreen` overlay was removed; the sidebar keeps only first-run onboarding,
 and its gear opens `workspace.html#settings` (the no-model banner and onboarding's
 "Advanced setup…" open `#models`). The sidebar tracks configuredness via
@@ -283,9 +279,7 @@ Snapshot / full-page capture / mic / Send-or-Stop actions, drag-drop, file downl
 and the list of pages the agent has read), `ConversationsScreen.tsx` (the **History** list with title+summary, labels,
 load/delete/import/export), `OnboardingScreen.tsx` (first-run setup),
 `OverflowMenu.tsx` (the header's accessible "More" menu),
-the settings sub-sections (rendered by Workspace pages) `CapabilitiesSection.tsx`
-(the Capability Registry editor; supersedes `KnownSitesSection.tsx`),
-`SkillsSection.tsx`,
+the settings sub-sections (rendered by Workspace pages) `SkillsSection.tsx`,
 `MemorySection.tsx`, `BackupRestoreSection.tsx`,
 `ProjectSwitcher.tsx` (compact active-project dropdown in the header), the shared
 `RepoUpload.tsx` + `UploadBanner.tsx` uploader and `LabelPicker.tsx`; helpers
@@ -821,7 +815,8 @@ name, so the "me" filter isn't a perfect identity match.
   over web search) and backs `search_known_sites` and MCP-server resolution. Legacy
   `ba_sites` (Hints) entries are **auto-migrated** to capabilities on first read
   (`migrateSitesToCapabilities`), and `toSiteEntry` keeps the old shape available for
-  compatibility. Managed in **Settings → Capabilities** (`CapabilitiesSection.tsx`).
+  compatibility. There is no editor UI: existing entries stay active and travel with
+  Backup & Restore.
   *(Discovery sources `bookmark-discovery` / `webmcp-discovery` / `remote-registry` are
   defined but not yet populated automatically — see §15.)*
 - **Skills** — Claude-Code-style named instruction blocks (seeded with examples on
@@ -944,7 +939,7 @@ project just clears the active pointer if it was active — scoped records are
 never deleted, only hidden from view until the project is switched back to.
 UI: a compact `ProjectSwitcher` dropdown in the sidebar header, a full CRUD
 `src/workspace/ProjectsPage.tsx`, and an optional project selector added to the
-`CapabilitiesSection`/`SkillsSection` forms (shown only once at least one
+`SkillsSection` form (shown only once at least one
 project exists).
 
 **Model orchestration** (`shared/types.ts` `ModelRole`/`ModelProfile`,
@@ -1074,7 +1069,7 @@ walks the user through setting a base URL / key / model before the chat is usabl
 (`chrome.tabs.create`) — a management console that mirrors conversation state
 over the same `Port` **and** is interactive: a **composer** sends `user_message`s like
 the side panel. Its nav gives management surfaces dedicated pages — Memory, Skills,
-Tools, Models, Audit, Settings (language, playbook library, Backup & Restore) —
+Models, Audit, Settings (language, playbook library, Backup & Restore) —
 and panels too cramped for the side panel: a data/table viewer (`DataViewer`, over `export_data`
 results) and a full-size image viewer (`ImageViewer`, for snapshots).
 
@@ -1151,7 +1146,7 @@ folder in that order) and returns the top 20.
   connected services), **Skills** (`SkillsSection.tsx`, incl. the **App
   playbook library** polling a configurable hosted index — `playbookIndexUrl`,
   editable there and on the Workspace Settings page), **Knowledge bases**
-  (`NotebooksWorkspace.tsx`, its own page), **Tools** (`CapabilitiesSection.tsx`),
+  (`NotebooksWorkspace.tsx`, its own page),
   **Memory** (`MemorySection.tsx` + `MemoryPage.tsx`), and **Settings**
   (language, playbook URL, `BackupRestoreSection.tsx`).
 - **Panel → worker** (`SidebarCommand`, over the `Port`): `user_message`
@@ -1202,7 +1197,7 @@ interface Settings {
   graphClientId?: string;     // Azure AD app client ID — mail/calendar/draft/mailbox indexing (Graph OAuth), §8.3/8.5
   graphTenant?: string;       // Graph OAuth tenant; absent = 'organizations'
   mailAutoRefresh?: boolean;  // hourly chrome.alarms mailbox re-index, §8.3; absent/off = manual only
-  playbookIndexUrl?: string;  // optional, hosted playbook index polled by the App playbook library; absent = bundled default
+  playbookIndexUrl?: string;  // optional, hosted playbook index polled by the App playbook library; absent = github.com/ssc-dsai/CANChat-Agent-Skills (a repo URL means its root index.json)
   embedder?: 'local' | 'external'; // RAG embedder: on-device transformers.js vs the /embeddings endpoint; absent = local
   localEmbedModel?: string;   // optional, transformers.js model id for the on-device embedder; absent = bundled default
   embeddingModel?: string;    // optional, for /embeddings (local RAG); defaults to `model`
@@ -1326,11 +1321,11 @@ discovery** to populate that registry, plus deeper data/output handling.
 ### Shipped (now in the body)
 - **✅ 15.1 Expandable workspace** — the **Settings** gear opens `workspace.html`,
   a full management console (Chat/Knowledge bases/Projects/Memory/
-  Skills/Tools/Models/Data/Image/Settings pages, most built by reusing the sidebar's
+  Skills/Models/Data/Image/Settings pages, most built by reusing the sidebar's
   own section components) sharing conversation state. It is also the settings
   surface — the sidebar's tabbed overlay was removed. See §9 *Workspace* and §10.
 - **✅ 15.2 Capability Registry** — replaces Known Sites; `ba_capabilities`,
-  `CapabilitiesSection`, legacy-site migration. See §9 *Capability Registry*.
+  legacy-site migration. See §9 *Capability Registry*.
 - **🗑 15.12 Built-in DuckDB data engine** — shipped, then **removed** (unused):
   the engine, its `*_data`/`*_dataset` tools, the Datasets browser, and the
   ~23 MB of bundled wasm were deleted; `export_data`/`DataViewer` (collect rows

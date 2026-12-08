@@ -142,7 +142,7 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
    min *width*, wrapping); a standalone .field as a direct child of a column
    .site-form (this form) inherits that as a 150px min *height* instead,
    stretching every field. Scoped override, not a shared-CSS fix (this rule
-   also affects CapabilitiesSection/SkillsSection forms — see task flagged for
+   also affects SkillsSection forms — see task flagged for
    that separately). */
 .ws-model-profiles .site-form .field { flex: initial; }
 
@@ -416,20 +416,6 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
   :where(a[href], button, [role='tab'], [tabindex]:not([tabindex='-1'])):focus-visible {
     outline-color: Highlight;
   }
-}
-.provider-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--bg-card);
-  color: var(--text);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  flex: 0 0 auto;
 }
 
 /* Settings page: fields were stacked flush against their notes and the next
