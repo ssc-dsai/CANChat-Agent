@@ -291,6 +291,19 @@ All of these live in **Settings → Skills**.
 
 - **App playbook library.** Click **App playbook library** for ready-made playbooks (Outlook,
   Gmail, MarineTraffic, …). Click **Add** to install one as an ordinary site-bound skill.
+  **Refresh** also lists the skills in the library repository, by default
+  [ssc-dsai/CANChat-Agent-Skills](https://github.com/ssc-dsai/CANChat-Agent-Skills). To publish
+  one there, add its `.md` file and an entry in `index.json`:
+
+  ```json
+  { "playbooks": [
+    { "name": "search-mail", "description": "…", "file": "search-mail.md" },
+    { "name": "x", "description": "…", "url": "https://host/x/SKILL.md", "origin": "x.com" }
+  ] }
+  ```
+
+  `file` is relative to the index and `url` is absolute; `origin` is optional and makes the
+  skill load automatically on that site.
 
 - **Auto-distill.** After a multi-step task, the agent may offer to save what it did as a
   skill. Edit it afterward in this same section.
