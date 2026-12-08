@@ -59,7 +59,6 @@ const KEY_SHAPES: Record<(typeof BACKUP_STORAGE_KEYS)[number], (v: unknown) => b
  */
 const SENSITIVE_SETTINGS: Array<[field: string, label: string]> = [
   ['baseUrl', 'Model endpoint'],
-  ['subscriptionProvider', 'Model provider'],
   ['protocol', 'Model protocol'],
   ['bedrockMantle', 'Bedrock Mantle'],
   ['awsRegion', 'AWS region'],
@@ -68,8 +67,6 @@ const SENSITIVE_SETTINGS: Array<[field: string, label: string]> = [
   ['decisionModelBaseUrl', 'Decision-model endpoint'],
   ['sharepointBaseUrl', 'SharePoint site'],
   ['playbookIndexUrl', 'Playbook index URL'],
-  ['gitlabInstanceUrl', 'GitLab instance'],
-  ['gitlabDuoClientId', 'GitLab OAuth client'],
   ['graphClientId', 'Microsoft 365 app (client ID)'],
   ['graphTenant', 'Microsoft 365 tenant'],
   ['systemPrompt', 'Custom system prompt'],

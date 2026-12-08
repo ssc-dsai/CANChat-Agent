@@ -58,7 +58,7 @@ test.describe('walkthrough', () => {
     await sendChat(sidebar, 'Please summarize the current page.');
     await expect(sidebar.locator('.msg-assistant', { hasText: 'SUMMARY_OK' })).toBeVisible();
 
-    await sidebar.locator('.header-controls .icon-btn').first().click(); // History
+    await sidebar.getByRole('button', { name: 'Conversation history' }).click();
     await expect(sidebar.locator('.settings-overlay')).toBeVisible();
     await expect(sidebar.locator('.conv-item').first()).toBeVisible();
     await sidebar.screenshot({ path: `${SHOTS}/06-history.png` });

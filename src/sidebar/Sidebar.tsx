@@ -462,18 +462,18 @@ export function Sidebar() {
           </span>
         </div>
         <div class="header-controls">
-          <ProjectSwitcher />
-          <button class="icon-btn" aria-label={t('header.history')} title={t('header.history')} onClick={() => setShowHistory(true)}>
-            <IconHistory />
-          </button>
           <button
-            class="icon-btn"
+            class="icon-btn new-chat-btn"
             aria-label={t('header.newChat')}
             title={t('header.newChat')}
             onClick={() => send({ type: 'clear_conversation' })}
             disabled={messages.length === 0}
           >
             <IconNew />
+          </button>
+          <ProjectSwitcher />
+          <button class="icon-btn" aria-label={t('header.history')} title={t('header.history')} onClick={() => setShowHistory(true)}>
+            <IconHistory />
           </button>
           <button
             class="icon-btn"

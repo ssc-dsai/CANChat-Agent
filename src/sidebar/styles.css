@@ -266,6 +266,16 @@ body {
   opacity: 0.35;
   cursor: default;
 }
+/* New chat leads the header row as its one filled control. */
+.new-chat-btn {
+  margin-right: 5px;
+  background: var(--accent-fill);
+  color: #fff;
+}
+.new-chat-btn:hover:not(:disabled) {
+  background: var(--accent-fill-hover);
+  color: #fff;
+}
 
 /* Header overflow ("More") menu — Mac-toolbar-style popover. The wrapper is the
    positioning context; the popover card uses the shared card tokens. */

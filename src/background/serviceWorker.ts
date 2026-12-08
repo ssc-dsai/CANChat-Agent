@@ -62,9 +62,6 @@ import {
 import { connectMailbox, disconnectMailbox, isMailboxConnected } from './graphAuth';
 import { getAwsSsoStatus, signOutAwsSso, startAwsSsoSignIn } from './awsSso';
 import { isValidSsoConfig } from '../shared/awsSso';
-import { getProvider, listProviderDescriptors } from './providers/registry';
-import { isProviderId } from '../shared/providerIds';
-import { redact } from './providers/redact';
 import {
   getActiveProjectId,
   getMemoryEnabled,
@@ -466,21 +463,6 @@ chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendRespo
     sendResponse({ ok: false, error: 'Learn event page does not match the sending tab.' });
     return false;
   }
-  const isProviderRequest = request.type.startsWith('provider_');
-  if (isProviderRequest) {
-    if (!isTrustedExtensionSender(sender, chrome.runtime.getURL(''))) {
-      sendResponse({ ok: false, error: 'Provider operations are restricted to CANChat extension pages.' });
-      return false;
-    }
-    if (request.type !== 'provider_list' && !isProviderId('provider' in request ? request.provider : undefined)) {
-      sendResponse({ ok: false, error: 'Unknown provider.' });
-      return false;
-    }
-  }
-  const providerError = (error: unknown) => ({
-    ok: false,
-    error: redact(error instanceof Error ? error.message : String(error)),
-  });
   if (request.type === 'stop_task') {
     runtime.stop();
     sendResponse({ ok: true });
@@ -704,68 +686,6 @@ chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendRespo
   }
   if (request.type === 'mailbox_disconnect') {
     disconnectMailbox().then(() => sendResponse({ ok: true }));
-    return true;
-  }
-  if (request.type === 'provider_list') {
-    sendResponse({ ok: true, providers: listProviderDescriptors() });
-    return true;
-  }
-  if (request.type === 'provider_connect') {
-    // Only ever reached from a user click (the Connect button), satisfying
-    // chrome.identity's/RFC 8628's interactive-flow requirement.
-    getProvider(request.provider)
-      .connect()
-      .then((result) => sendResponse({ ok: true, result }))
-      .catch((e) => sendResponse(providerError(e)));
-    return true;
-  }
-  if (request.type === 'provider_complete_oauth') {
-    getProvider(request.provider)
-      .completeOAuthCallback()
-      .then(() => sendResponse({ ok: true }))
-      .catch((e) => sendResponse(providerError(e)));
-    return true;
-  }
-  if (request.type === 'provider_disconnect') {
-    getProvider(request.provider)
-      .disconnect()
-      .then(() => sendResponse({ ok: true }))
-      .catch((e) => sendResponse(providerError(e)));
-    return true;
-  }
-  if (request.type === 'provider_status') {
-    getProvider(request.provider)
-      .getConnectionStatus()
-      .then((status) => sendResponse({ ok: true, status }))
-      .catch((e) => sendResponse(providerError(e)));
-    return true;
-  }
-  if (request.type === 'provider_account') {
-    getProvider(request.provider)
-      .getAccountInfo()
-      .then((account) => sendResponse({ ok: true, account }))
-      .catch((e) => sendResponse(providerError(e)));
-    return true;
-  }
-  if (request.type === 'provider_models') {
-    getProvider(request.provider)
-      .listModels()
-      .then((models) => sendResponse({ ok: true, models }))
-      .catch((e) => sendResponse(providerError(e)));
-    return true;
-  }
-  if (request.type === 'provider_quota') {
-    getProvider(request.provider)
-      .getQuotaStatus()
-      .then((quota) => sendResponse({ ok: true, quota }))
-      .catch((e) => sendResponse(providerError(e)));
-    return true;
-  }
-  if (request.type === 'provider_refresh') {
-    getProvider(request.provider)
-      .refreshAuthentication()
-      .then(() => sendResponse({ ok: true }))
-      .catch((e) => sendResponse(providerError(e)));
     return true;
   }
   if (request.type === 'sharepoint_session') {

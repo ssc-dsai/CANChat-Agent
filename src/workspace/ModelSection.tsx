@@ -34,10 +34,7 @@ export function ModelSection() {
 
   useEffect(() => {
     getSettingsForEdit().then(({ settings, locked }) => {
-      // The Connection type selector (subscription providers requiring a local
-      // companion) was removed — drop any stale value from older saved settings
-      // rather than leaving the endpoint/API-key fields hidden with no way back.
-      setSettings({ ...settings, subscriptionProvider: undefined });
+      setSettings(settings);
       setLocked(locked);
     });
   }, []);
@@ -84,7 +81,6 @@ export function ModelSection() {
         baseUrl: settings.baseUrl.trim(),
         apiKey: settings.apiKey.trim(),
         model: settings.model.trim(),
-        subscriptionProvider: undefined,
         protocol: settings.protocol,
         bedrockMantle: settings.bedrockMantle || undefined,
         apiVersion: settings.apiVersion?.trim() || undefined,

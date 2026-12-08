@@ -12,9 +12,8 @@ import {
 import type { Settings, SiteEntry } from '../shared/types';
 import { getAwsSsoStatus } from './awsSso';
 import { isMailboxConnected } from './graphAuth';
-import { findConnectionByHost } from './providers/apiKeyBridge';
-import { loadToken, saveToken } from './providers/tokenStore';
 import {
+  cleanUpRemovedFeatures,
   getCapabilities,
   getCapabilitiesForEdit,
   getSettings,
@@ -112,7 +111,6 @@ function seedPlaintext() {
   local.ba_capabilities = structuredClone(capabilities);
   local.ba_sites = structuredClone(sites);
   local.graphTokens = { accessToken: 'graph-at', refreshToken: 'graph-rt', expiresAt: Date.now() + 3600_000 };
-  local['ba_provider_tokens_xai-grok'] = { schemaVersion: 1, accessToken: 'xai-at', refreshToken: 'xai-rt' };
   local[`ba_aws_sso_${SSO_START}`] = {
     schemaVersion: 1,
     clientId: 'cid',
@@ -148,6 +146,22 @@ function unsealedAtRest(): string[] {
   return bad;
 }
 
+describe('cleanUpRemovedFeatures', () => {
+  it('deletes leftover subscription-provider tokens and nothing else', async () => {
+    vi.stubGlobal('chrome', {
+      storage: { local: area(local), session: area(session) },
+      alarms: { getAll: async () => [], clear: async () => true },
+    });
+    seedPlaintext();
+    const before = structuredClone(local);
+    for (const id of ['github-copilot', 'gitlab-duo', 'openai-chatgpt', 'xai-grok']) {
+      local[`ba_provider_tokens_${id}`] = { accessToken: 'at', refreshToken: 'rt' };
+    }
+    await cleanUpRemovedFeatures();
+    expect(local).toEqual(before);
+  });
+});
+
 describe('vault sealing coverage', () => {
   it('sealSecretsAtRest seals every listed secret field, and every reader still gets plaintext', async () => {
     seedPlaintext();
@@ -155,22 +169,20 @@ describe('vault sealing coverage', () => {
     await setupVault(PASS);
     await sealSecretsAtRest();
     expect(unsealedAtRest()).toEqual([]);
-    expect(JSON.stringify(local)).not.toMatch(/sk-main|xai-profile-key|mcp-token|legacy-token|graph-at|xai-at|client-secret|sso-rt/);
+    expect(JSON.stringify(local)).not.toMatch(/sk-main|xai-profile-key|mcp-token|legacy-token|graph-at|client-secret|sso-rt/);
 
     // Non-secret fields stay readable at rest.
     expect((local.ba_settings as Settings).baseUrl).toBe(settings.baseUrl);
     expect((local.ba_settings as Settings).modelProfiles?.[1].awsSsoStartUrl).toBe(SSO_START);
 
-    // Readers: settings (agent), editor, capabilities, provider/Graph/SSO tokens, apiKeyBridge.
+    // Readers: settings (agent), editor, capabilities, Graph/SSO tokens.
     expect(await getSettings()).toEqual(settings);
     expect((await getSettingsForEdit()).settings).toEqual(settings);
     expect(await getCapabilities()).toEqual(capabilities);
     expect((await getCapabilitiesForEdit()).capabilities).toEqual(capabilities);
-    expect((await loadToken('xai-grok'))?.accessToken).toBe('xai-at');
     expect(await isMailboxConnected()).toBe(true);
     const sso = { startUrl: SSO_START, ssoRegion: 'us-east-1', accountId: '123456789012', roleName: 'Bedrock' };
     expect((await getAwsSsoStatus(sso)).state).toBe('signed-in');
-    expect((await findConnectionByHost('api.x.ai'))?.apiKey).toBe('xai-profile-key');
   });
 
   it('writes made through the storage layer are sealed directly', async () => {
@@ -179,7 +191,6 @@ describe('vault sealing coverage', () => {
     await saveCapabilities(capabilities);
     local.ba_sites = structuredClone(sites);
     local.graphTokens = { accessToken: 'graph-at', expiresAt: 1 }; // sealed via sealSecretsAtRest below
-    await saveToken('xai-grok', { accessToken: 'xai-at', refreshToken: 'xai-rt' });
     local[`ba_aws_sso_${SSO_START}`] = { schemaVersion: 1, clientId: 'c', clientSecret: 's', registrationExpiresAt: 1 };
     await sealSecretsAtRest();
     expect(unsealedAtRest()).toEqual([]);
@@ -200,12 +211,9 @@ describe('vault sealing coverage', () => {
     const caps = await getCapabilities();
     expect(caps[0].mcpToken).toBeUndefined();
     expect(caps[0].authConfig?.token).toBeUndefined();
-    expect(await loadToken('xai-grok')).toBeNull();
-    expect(local['ba_provider_tokens_xai-grok']).toBeDefined(); // kept for after unlock
     expect(await isMailboxConnected()).toBe(false);
     const sso = { startUrl: SSO_START, ssoRegion: 'us-east-1', accountId: '123456789012', roleName: 'Bedrock' };
     expect((await getAwsSsoStatus(sso)).state).toBe('signed-out');
-    expect(await findConnectionByHost('api.x.ai')).toBeNull();
     await expect(saveCapabilities(capabilities)).rejects.toThrow(/locked/i);
     await expect(unsealBackupSnapshot({ ba_settings: local.ba_settings })).rejects.toThrow(/unlock/i);
 

@@ -64,7 +64,7 @@ export function isExtensionBackgroundSender(sender: SenderLike | undefined | nul
  * (src/content/interactionRecorder.ts): recorded steps, and a query for
  * whether the sender's own site is being recorded. Every other type — vault ops, repo /
  * knowledge-base export/import/delete, settings,
- * providers, projects, memory — is restricted to extension pages.
+ * projects, memory — is restricted to extension pages.
  */
 export const CONTENT_SCRIPT_MESSAGE_TYPES: ReadonlySet<string> = new Set(['learn_record_event', 'learn_get_state']);
 

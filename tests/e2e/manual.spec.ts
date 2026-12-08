@@ -45,7 +45,7 @@ test.describe('user-manual screenshots', () => {
       )
       .toContain('concise summary of the test conversation');
 
-    await sidebar.locator('.header-controls .icon-btn').first().click(); // History
+    await sidebar.getByRole('button', { name: 'Conversation history' }).click();
     const row = sidebar.locator('.conv-item').first();
     await expect(row.locator('.conv-preview')).toContainText('A concise summary of the test conversation.');
   });

@@ -24,11 +24,10 @@ import type {
 } from '../shared/types';
 import type { LlmMessage } from './llmProvider';
 import { isEncrypted } from '../shared/crypto';
-import { PROVIDER_IDS } from '../shared/providerIds';
 import {
   AWS_SSO_SESSION_KEY_PREFIX,
   GRAPH_TOKENS_STORAGE_KEY,
-  PROVIDER_TOKENS_KEY_PREFIX,
+  REMOVED_PROVIDER_TOKEN_KEYS,
   SETTINGS_SECRET_FIELDS,
   tokenRecordKindForKey,
 } from '../shared/secretFields';
@@ -118,10 +117,6 @@ export async function getSettings(): Promise<Settings | null> {
   const result = await chrome.storage.local.get(SETTINGS_KEY);
   const settings = result[SETTINGS_KEY] as Settings | undefined;
   if (!settings || !settings.model) return null;
-  if (settings.subscriptionProvider) {
-    const { value } = await unsealSettings(settings);
-    return { ...value, apiKey: '' };
-  }
   if (!isConnectionConfigured(settings)) return null;
   const { value } = await unsealSettings(settings);
   // The main key is encrypted but the vault is locked/erased: no usable connection.
@@ -152,14 +147,14 @@ export async function saveSettings(settings: Settings): Promise<void> {
 }
 
 /**
- * chrome.storage.local keys that may hold a Graph / provider / AWS SSO token
+ * chrome.storage.local keys that may hold a Graph / AWS SSO token
  * record: the fixed ones, the per-start-URL SSO sessions named by the current
  * settings and profiles, plus — where Chrome supports listing keys — any other
  * key of those shapes (e.g. a start URL no longer in settings). Avoids reading
  * all of local storage (conversations can be large).
  */
 async function credentialRecordKeys(settings: Settings | undefined): Promise<string[]> {
-  const keys = new Set<string>([GRAPH_TOKENS_STORAGE_KEY, ...PROVIDER_IDS.map((id) => `${PROVIDER_TOKENS_KEY_PREFIX}${id}`)]);
+  const keys = new Set<string>([GRAPH_TOKENS_STORAGE_KEY]);
   for (const s of [settings, ...(settings?.modelProfiles ?? [])]) {
     const cfg = s ? ssoConfigFromSettings(s) : null;
     if (cfg) keys.add(`${AWS_SSO_SESSION_KEY_PREFIX}${cfg.startUrl}`);
@@ -175,7 +170,7 @@ async function credentialRecordKeys(settings: Settings | undefined): Promise<str
 
 /**
  * Every vault-covered record (Settings + model profiles, capabilities, legacy
- * hints, Graph / provider / AWS SSO token records), decrypted and then either
+ * hints, Graph / AWS SSO token records), decrypted and then either
  * re-sealed or left as plaintext. Returns the chrome.storage.local updates; the
  * caller writes them. In 'plaintext' mode, anything the vault can't open is an
  * error (the caller is about to destroy the key, so it must not lose data).
@@ -224,8 +219,8 @@ async function rewriteSecretRecords(mode: 'seal' | 'plaintext'): Promise<Record<
 /**
  * Re-store every secret the vault covers so it becomes ciphertext under a
  * newly-created or just-unlocked vault: Settings (+ model profiles),
- * capabilities and legacy hints (MCP tokens), and the Graph / provider /
- * AWS SSO token records. Anything written in plaintext while the vault was
+ * capabilities and legacy hints (MCP tokens), and the Graph / AWS SSO
+ * token records. Anything written in plaintext while the vault was
  * locked (e.g. a sign-in) is sealed here on the next unlock. No-op unless the
  * vault is unlocked.
  */
@@ -324,9 +319,10 @@ export async function migrateLegacySites(): Promise<void> {
 
 /**
  * Tidy up after features that no longer exist (scheduled tasks, research jobs,
- * image generation). Clears their alarms so nothing wakes the worker for them,
- * and drops the image-provider key so a secret no screen shows any more does
- * not linger in settings or backups. Their saved data is left where it is.
+ * image generation, subscription providers). Clears their alarms so nothing
+ * wakes the worker for them, and drops the image-provider key and subscription
+ * sign-in tokens so a secret no screen shows any more does not linger in
+ * storage or backups. Their saved data is left where it is.
  */
 export async function cleanUpRemovedFeatures(): Promise<void> {
   const alarms = await chrome.alarms.getAll();
@@ -335,6 +331,7 @@ export async function cleanUpRemovedFeatures(): Promise<void> {
       .filter((a) => a.name.startsWith('scheduled_task:') || a.name.startsWith('job:'))
       .map((a) => chrome.alarms.clear(a.name)),
   );
+  await chrome.storage.local.remove([...REMOVED_PROVIDER_TOKEN_KEYS]);
   const { [SETTINGS_KEY]: stored } = await chrome.storage.local.get(SETTINGS_KEY);
   if (stored && typeof stored === 'object' && 'ideogramApiKey' in stored) {
     const { ideogramApiKey: _removed, ...rest } = stored as Record<string, unknown>;

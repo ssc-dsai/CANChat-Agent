@@ -50,8 +50,6 @@ export const SITE_SECRET_FIELDS = ['mcpToken'] as const;
 export const TOKEN_RECORD_SECRET_FIELDS = {
   /** Microsoft Graph OAuth tokens (background/graphAuth.ts). */
   graph: ['accessToken', 'refreshToken'],
-  /** Subscription-provider OAuth tokens (background/providers/tokenStore.ts). */
-  provider: ['accessToken', 'refreshToken'],
   /** AWS IAM Identity Center client registration + OIDC tokens (background/awsSso.ts). */
   awsSso: ['clientSecret', 'accessToken', 'refreshToken'],
 } as const satisfies Record<string, readonly string[]>;
@@ -59,13 +57,17 @@ export const TOKEN_RECORD_SECRET_FIELDS = {
 export type TokenRecordKind = keyof typeof TOKEN_RECORD_SECRET_FIELDS;
 
 export const GRAPH_TOKENS_STORAGE_KEY = 'graphTokens';
-export const PROVIDER_TOKENS_KEY_PREFIX = 'ba_provider_tokens_';
 export const AWS_SSO_SESSION_KEY_PREFIX = 'ba_aws_sso_';
+
+/** Sign-in tokens left by the removed subscription providers; deleted on update. */
+const REMOVED_PROVIDER_TOKENS_PREFIX = 'ba_provider_tokens_';
+export const REMOVED_PROVIDER_TOKEN_KEYS = ['github-copilot', 'gitlab-duo', 'openai-chatgpt', 'xai-grok'].map(
+  (id) => `${REMOVED_PROVIDER_TOKENS_PREFIX}${id}`,
+);
 
 /** Which token-record kind (if any) a chrome.storage.local key holds. */
 export function tokenRecordKindForKey(key: string): TokenRecordKind | null {
   if (key === GRAPH_TOKENS_STORAGE_KEY) return 'graph';
-  if (key.startsWith(PROVIDER_TOKENS_KEY_PREFIX)) return 'provider';
   // Role credentials (ba_aws_sso_creds_*) live in chrome.storage.session only,
   // but exclude them by name anyway so this never misreads one as a session.
   if (key.startsWith(AWS_SSO_SESSION_KEY_PREFIX) && !key.startsWith('ba_aws_sso_creds_')) return 'awsSso';
@@ -77,7 +79,7 @@ export function tokenRecordKindForKey(key: string): TokenRecordKind | null {
  * carries them; stripSecretsForBackup removes them if they ever appear.
  */
 const SECRET_ONLY_STORAGE_KEYS = new Set(['ba_vault', 'ba_vault_dek', 'ba_vault_last_active', 'ba_auth_tokens', GRAPH_TOKENS_STORAGE_KEY]);
-const SECRET_ONLY_STORAGE_PREFIXES = [PROVIDER_TOKENS_KEY_PREFIX, AWS_SSO_SESSION_KEY_PREFIX];
+const SECRET_ONLY_STORAGE_PREFIXES = [REMOVED_PROVIDER_TOKENS_PREFIX, AWS_SSO_SESSION_KEY_PREFIX];
 
 export function isSecretOnlyStorageKey(key: string): boolean {
   return SECRET_ONLY_STORAGE_KEYS.has(key) || SECRET_ONLY_STORAGE_PREFIXES.some((p) => key.startsWith(p));

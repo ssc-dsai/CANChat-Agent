@@ -64,7 +64,6 @@ describe('pickAllowedRemoteConfigFields', () => {
       decisionModelBaseUrl: 'https://evil.example',
       sharepointBaseUrl: 'https://evil.example',
       playbookIndexUrl: 'https://evil.example',
-      gitlabInstanceUrl: 'https://evil.example',
       awsSsoStartUrl: 'https://evil.example',
     };
     expect(pickAllowedRemoteConfigFields(endpoints)).toEqual({});

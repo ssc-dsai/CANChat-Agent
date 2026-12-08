@@ -102,7 +102,7 @@ test.describe('agent loop (mock LLM)', () => {
     await expect.poll(() => opened().length).toBe(0);
 
     // Restore the conversation from History.
-    await sidebar.locator('.header-controls .icon-btn').first().click(); // History
+    await sidebar.getByRole('button', { name: 'Conversation history' }).click();
     await sidebar.locator('.conv-item .conv-body').first().click();
 
     // The page is reopened and a notice confirms it.
