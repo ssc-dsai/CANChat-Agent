@@ -16,7 +16,7 @@ export async function installCursor(page: Page): Promise<void> {
       #${id} {
         position: fixed; left: 0; top: 0; width: 22px; height: 22px;
         margin: -11px 0 0 -11px; border-radius: 50%;
-        background: rgba(110, 42, 140, 0.85);
+        background: rgba(27, 90, 146, 0.85);
         box-shadow: 0 0 0 3px rgba(255,255,255,0.9), 0 2px 8px rgba(0,0,0,0.35);
         z-index: 2147483647; pointer-events: none;
         transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -24,7 +24,7 @@ export async function installCursor(page: Page): Promise<void> {
       }
       #${id}.ripple::after {
         content: ''; position: absolute; inset: -6px; border-radius: 50%;
-        border: 3px solid rgba(192, 36, 158, 0.9);
+        border: 3px solid rgba(132, 189, 240, 0.9);
         animation: __demo_ripple 0.45s ease-out forwards;
       }
       @keyframes __demo_ripple {

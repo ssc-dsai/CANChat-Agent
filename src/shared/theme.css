@@ -1,36 +1,38 @@
-/* Shared brand palette — imported by both the side panel (styles.css) and the
+/* Shared palette, imported by both the side panel (styles.css) and the
    full-tab workspace (workspace.css) so they render in one identical theme.
    Follows the browser/OS theme: light by default, dark via media query.
-   Derived from the MySSC+ indigo→magenta palette. --accent is for links and
-   focus; --accent-fill keeps filled controls AA-compliant in both schemes. */
+   Cool neutral surfaces with a single deep-blue accent, which stays distinct
+   from the green/amber/red status colors under color-vision deficiency.
+   --accent is for links and focus; --accent-fill + --on-accent are for filled
+   controls. theme.test.ts enforces the WCAG 2.2 AA contrast of every pairing. */
 :root {
   color-scheme: light dark;
   --bg: #ffffff;
-  --bg-panel: #f7f6f9;
-  --bg-input: #f1f0f4;
+  --bg-panel: #f5f7f9;
+  --bg-input: #eaeef2;
   /* Form fields and secondary buttons: plain surface with a border, so the
      only tinted things on screen are the ones that carry meaning. */
   --bg-field: #ffffff;
   /* Elevated surface for grouped "cards" (settings groups, dialogs): pure
      white above the panel tint in light mode, one step lighter in dark. */
   --bg-card: #ffffff;
-  --border: #e3e0e8;
-  --text: #1c1726;
-  --text-dim: #5a5366;
-  --accent: #6e2a8c;
-  --accent-dim: #56206e;
-  --accent-fill: #6e2a8c;
-  --accent-fill-hover: #56206e;
-  --brand-soft: #f1e9f6;
-  --magenta: #c0249e;
-  /* Status colors sit at ≥ 4.5:1 (WCAG 2.1 AA, normal text) on --bg and
-     --bg-panel; the previous ok/warn values measured 4.1:1 and 4.4:1. */
+  --border: #d5dce3;
+  /* Form-field outlines: 3:1 against every surface (WCAG 1.4.11). */
+  --border-strong: #6f7c89;
+  --text: #17212b;
+  --text-dim: #4d5a67;
+  --accent: #1b5a92;
+  --accent-fill: #1b5a92;
+  --accent-fill-hover: #144674;
+  --on-accent: #ffffff;
+  --brand-soft: #e4eff9;
+  /* Status colors are text-safe (4.5:1) on every surface above. */
   --ok: #187a41;
-  --warn: #8a6410;
-  --error: #c03434;
+  --warn: #805c0c;
+  --error: #b92f2f;
   /* Strong elevation is reserved for menus and modal surfaces. */
-  --shadow-2: 0 4px 14px rgba(28, 23, 38, 0.12), 0 14px 40px rgba(28, 23, 38, 0.14);
-  --scrim-soft: rgb(28 23 38 / 0.38);
+  --shadow-2: 0 4px 14px rgb(23 33 43 / 0.1), 0 14px 40px rgb(23 33 43 / 0.14);
+  --scrim-soft: rgb(23 33 43 / 0.4);
   /* Label palette — light. Each key has a soft tinted bg + readable fg. */
   --chip-red-bg: #fbe0e0;
   --chip-red-fg: #a32626;
@@ -53,25 +55,24 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #181421;
-    --bg-panel: #211b2d;
-    --bg-input: #2a2338;
-    --bg-field: #2a2338;
-    --bg-card: #262031;
-    --border: #3a3147;
-    --text: #ece8f2;
-    --text-dim: #a79fb6;
-    /* Medium orchid remains readable as link text; filled controls use the
-       deeper --accent-fill so white labels exceed 4.5:1. */
-    --accent: #a86fc8;
-    --accent-dim: #8a4fb0;
-    --accent-fill: #8a4fb0;
-    --accent-fill-hover: #743b98;
-    --brand-soft: #2c2440;
-    --magenta: #d85ab8;
-    --ok: #3fb96c;
+    --bg: #11171d;
+    --bg-panel: #192129;
+    --bg-input: #25303a;
+    --bg-field: #161d24;
+    --bg-card: #1d262f;
+    --border: #34404c;
+    --border-strong: #8391a0;
+    --text: #e8edf2;
+    --text-dim: #a9b5c1;
+    /* Filled controls flip in dark mode: a light fill with dark text. */
+    --accent: #84bdf0;
+    --accent-fill: #84bdf0;
+    --accent-fill-hover: #a5d0f6;
+    --on-accent: #0d1a26;
+    --brand-soft: #1c3550;
+    --ok: #4cc27a;
     --warn: #d8a01d;
-    --error: #e05d5d;
+    --error: #f08080;
     --scrim-soft: rgb(0 0 0 / 0.54);
     /* Label palette — dark. Muted bg with a brighter readable fg. */
     --chip-red-bg: #4a2526;
@@ -90,6 +91,20 @@
     --chip-pink-fg: #ec9fcb;
     --chip-slate-bg: #34363f;
     --chip-slate-fg: #b6b8c2;
+  }
+}
+
+/* Browser-default placeholder grey fails 4.5:1, notably in dark mode. */
+::placeholder {
+  color: var(--text-dim);
+  opacity: 1;
+}
+
+/* Users who ask for more contrast get stronger outlines and secondary text. */
+@media (prefers-contrast: more) {
+  :root {
+    --border: var(--border-strong);
+    --text-dim: var(--text);
   }
 }
 

@@ -189,10 +189,10 @@ async function sendDemo(ctx: SceneCtx, panel: FrameLocator, text: string): Promi
 }
 
 async function showCard(page: Page, heading: string, sub: string): Promise<void> {
-  const html = `<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1c1726 0%,#2a1f38 55%,#3a1f4e 100%);font-family:system-ui,-apple-system,sans-serif">
+  const html = `<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#11171d 0%,#192129 55%,#1c3550 100%);font-family:system-ui,-apple-system,sans-serif">
   <div style="text-align:center;max-width:820px;padding:0 40px">
-    <div style="font-size:56px;font-weight:800;letter-spacing:-0.02em;background:linear-gradient(135deg,#c887e8 0%,#e86ac9 100%);-webkit-background-clip:text;background-clip:text;color:transparent">${heading}</div>
-    <div style="margin-top:18px;font-size:22px;line-height:1.5;color:#cfc4dd">${sub}</div>
+    <div style="font-size:56px;font-weight:800;letter-spacing:-0.02em;background:linear-gradient(135deg,#84bdf0 0%,#a5d0f6 100%);-webkit-background-clip:text;background-clip:text;color:transparent">${heading}</div>
+    <div style="margin-top:18px;font-size:22px;line-height:1.5;color:#c5d0da">${sub}</div>
   </div></body>`;
   await page.goto(`data:text/html,${encodeURIComponent(html)}`);
 }
@@ -481,7 +481,7 @@ export const sceneSpecs: SceneSpec[] = [
       await showCard(ctx.page, 'CANChat Agent', (ctx.lang === 'fr'
         ? 'Local par conception. Approbation requise par défaut.'
         : 'On-device by design. Approval-gated by default.')
-        + '<br><br><span style="font-size:18px;color:#9d8fb3">github.com/ssc-dsai/CANChat-Agent</span>');
+        + '<br><br><span style="font-size:18px;color:#a9b5c1">github.com/ssc-dsai/CANChat-Agent</span>');
       await pace(ctx.page, 4000);
     },
   },

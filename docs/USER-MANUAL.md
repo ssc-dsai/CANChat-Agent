@@ -189,7 +189,7 @@ answer appears in the chat with a **Copy** button:
 *What you're seeing:* the header (product name + status and the History, New
 chat, Knowledge bases, Settings and More icons), the **knowledge-base bar**
 (a knowledge-base field with **+ Page**, **+ Tab group** and **+ Files**), your
-message (soft purple bubble, right), and the assistant's answer (plain text,
+message (soft blue bubble, right), and the assistant's answer (plain text,
 left) with **Copy**. The composer at the bottom holds the message field with
 its Screenshot, Capture full page and Send buttons underneath. The composer hint reminds you that `@` inserts a bookmark and `#`
 references a knowledge base.
@@ -913,12 +913,12 @@ about gaps.
 ### Contrast and color — good, with notes
 
 - Colors were tuned to **WCAG AA** in the recent redesign (darkened secondary
-  text; brand purple meets contrast for text and buttons).
+  text; the blue accent meets contrast for text and buttons).
 - Status is conveyed by **text + a colored dot**; the page-context list also pairs
   each status dot with a text tag (e.g. `auth_required`), so meaning isn't
   color-only.
-- **Recommendation:** verify the amber "stale"/"warn" tags meet AA on their
-  tinted backgrounds at small sizes.
+- `src/shared/theme.test.ts` checks every text, status and field-border pairing in
+  both light and dark schemes against WCAG 2.2 AA.
 
 ### Focus indicators — good
 

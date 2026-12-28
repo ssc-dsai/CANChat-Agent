@@ -102,7 +102,7 @@ test.describe('header overflow menu', () => {
     const darkSurface = await sidebar.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
     );
-    expect(darkSurface).toBe('#181421');
+    expect(darkSurface).toBe('#11171d');
     const transitionDuration = await sidebar.locator('.header .icon-btn').first().evaluate(
       (element) => getComputedStyle(element).transitionDuration,
     );

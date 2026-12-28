@@ -6,8 +6,8 @@
   box-sizing: border-box;
 }
 
-/* Visible keyboard focus for every interactive control (a11y). Inputs add their
-   own brand-soft ring on :focus; this covers buttons, links, tabs and icons.
+/* Visible keyboard focus for every interactive control (a11y). Inputs draw
+   their own accent ring on :focus; this covers buttons, links, tabs and icons.
    :focus-visible only fires for keyboard/AT users, so mouse clicks stay clean. */
 :where(a[href], button, [role='tab'], [tabindex]:not([tabindex='-1'])):focus-visible {
   outline: 2px solid var(--accent);
@@ -56,7 +56,7 @@ body {
   text-align: center;
   padding: 22px 26px;
   border: 2px dashed var(--accent);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--brand-soft);
   color: var(--text);
   max-width: 80%;
@@ -70,8 +70,7 @@ body {
   color: var(--text-dim);
 }
 
-/* Header — the one place the brand gradient appears, as a thin bottom rule so
-   the dark title/icons keep full contrast above it. */
+/* Header: a flat neutral bar, so New chat is the only filled control in it. */
 .header {
   display: flex;
   align-items: center;
@@ -144,8 +143,8 @@ body {
 
 .status-thinking,
 .status-acting {
-  background: var(--chip-violet-bg);
-  color: var(--chip-violet-fg);
+  background: var(--chip-blue-bg);
+  color: var(--chip-blue-fg);
 }
 
 /* Working states are signalled by a calm pulse on the status dot — legible and
@@ -215,7 +214,7 @@ body {
   max-width: 96px;
   height: 30px;
   padding: 0 4px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--bg-field);
   color: var(--text);
@@ -248,7 +247,7 @@ body {
   font-weight: 700;
 }
 .scale-val {
-  font-size: 10px;
+  font-size: 11px;
   min-width: 34px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -270,11 +269,11 @@ body {
 .new-chat-btn {
   margin-right: 5px;
   background: var(--accent-fill);
-  color: #fff;
+  color: var(--on-accent);
 }
 .new-chat-btn:hover:not(:disabled) {
   background: var(--accent-fill-hover);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 /* Header overflow ("More") menu — Mac-toolbar-style popover. The wrapper is the
@@ -417,18 +416,20 @@ body {
   flex: 1;
   min-width: 0;
   background: var(--bg-field);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   color: var(--text);
   padding: 5px 22px 5px 8px;
   font-size: 12px;
 }
 .repo-input:focus {
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 .repo-clear {
+  min-width: 24px;
+  min-height: 24px;
   position: absolute;
   right: 4px;
   top: 50%;
@@ -444,7 +445,7 @@ body {
 }
 .repo-clear:hover {
   color: var(--text);
-  background: var(--bg-hover, rgba(127, 127, 127, 0.15));
+  background: var(--bg-input);
 }
 
 .context-tabs {
@@ -491,7 +492,7 @@ body {
 }
 
 .stale-tag {
-  font-size: 10px;
+  font-size: 11px;
   padding: 1px 5px;
   border-radius: 8px;
   background: var(--bg-input);
@@ -609,7 +610,6 @@ body {
 }
 .plan-skipped .plan-text {
   color: var(--text-dim);
-  opacity: 0.7;
 }
 .plan-in_progress .plan-text {
   font-weight: 600;
@@ -814,10 +814,10 @@ body {
   padding: 0 4px;
   margin: 0 1px;
   border-radius: 7px;
-  /* The darker fill token keeps white digits AA-compliant in both themes. */
+  /* The fill/on-accent pair keeps digits AA-compliant in both themes. */
   background: var(--accent-fill);
-  color: #fff;
-  font-size: 10px;
+  color: var(--on-accent);
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
   vertical-align: super;
@@ -836,7 +836,7 @@ body {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--scrim-soft);
 }
 .citation-view {
   width: 100%;
@@ -905,6 +905,8 @@ body {
 }
 
 .copy-btn {
+  min-width: 24px;
+  min-height: 24px;
   background: none;
   border: none;
   color: var(--text-dim);
@@ -982,25 +984,25 @@ body {
   margin-bottom: 6px;
 }
 .approval-tag {
-  font-size: 10px;
+  font-size: 11px;
   padding: 2px 6px;
   border-radius: 3px;
   text-transform: uppercase;
   letter-spacing: 0.3px;
 }
 .approval-cap {
-  background: #e0d8e8;
-  color: #56206e;
+  background: var(--chip-slate-bg);
+  color: var(--chip-slate-fg);
 }
 .approval-trust {
   font-weight: 600;
 }
-.approval-trust-local { background: #d8f0df; color: #1f7a3d; }
-.approval-trust-enterprise { background: #d9e6fb; color: #1a5bb5; }
-.approval-trust-verified { background: #e8f5e9; color: #2e7d32; }
-.approval-trust-public { background: #fbe0e0; color: #a32626; }
-.approval-auth-ok { background: #e0f2f1; color: #00695c; }
-.approval-auth-missing { background: #fff3e0; color: #bf6a00; }
+.approval-trust-local { background: var(--chip-green-bg); color: var(--chip-green-fg); }
+.approval-trust-enterprise { background: var(--chip-blue-bg); color: var(--chip-blue-fg); }
+.approval-trust-verified { background: var(--chip-teal-bg); color: var(--chip-teal-fg); }
+.approval-trust-public { background: var(--chip-red-bg); color: var(--chip-red-fg); }
+.approval-auth-ok { background: var(--chip-teal-bg); color: var(--chip-teal-fg); }
+.approval-auth-missing { background: var(--chip-amber-bg); color: var(--chip-amber-fg); }
 .approval-cap-name {
   font-size: 11px;
   color: var(--text-dim);
@@ -1036,8 +1038,8 @@ body {
   list-style: none;
 }
 .script-warning {
-  background: #fbe0e0;
-  color: #a32626;
+  background: var(--chip-red-bg);
+  color: var(--chip-red-fg);
   font-weight: 600;
 }
 .script-approval-note {
@@ -1056,7 +1058,7 @@ body {
   padding: 6px 8px;
   border: 1px solid var(--warn);
   border-radius: 6px;
-  background: var(--bg, #fff);
+  background: var(--bg);
   font-family: ui-monospace, monospace;
   font-size: 11px;
   white-space: pre-wrap;
@@ -1073,17 +1075,17 @@ body {
 /* Trust badge in capability list */
 .trust-badge {
   display: inline-block;
-  font-size: 10px;
+  font-size: 11px;
   padding: 1px 6px;
   border-radius: 3px;
   text-transform: uppercase;
   letter-spacing: 0.3px;
   font-weight: 600;
 }
-.trust-local { background: #d8f0df; color: #1f7a3d; }
-.trust-enterprise { background: #d9e6fb; color: #1a5bb5; }
-.trust-verified { background: #e8f5e9; color: #2e7d32; }
-.trust-public { background: #fbe0e0; color: #a32626; }
+.trust-local { background: var(--chip-green-bg); color: var(--chip-green-fg); }
+.trust-enterprise { background: var(--chip-blue-bg); color: var(--chip-blue-fg); }
+.trust-verified { background: var(--chip-teal-bg); color: var(--chip-teal-fg); }
+.trust-public { background: var(--chip-red-bg); color: var(--chip-red-fg); }
 
 /* Input row */
 .chat-input-row {
@@ -1097,7 +1099,7 @@ body {
 .chat-input {
   width: 100%;
   background: var(--bg-field);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   color: var(--text);
   padding: 8px 10px;
@@ -1113,9 +1115,9 @@ body {
   cursor: text;
 }
 .chat-input:focus {
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 .chat-input:empty::before {
   content: attr(data-placeholder);
@@ -1132,17 +1134,19 @@ body {
 .composer {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
   background: var(--bg-field);
 }
 .composer:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 .composer .chat-input,
 .composer .chat-input:focus {
   border: none;
+  outline: none;
   box-shadow: none;
   background: none;
   padding: 10px 12px 4px;
@@ -1165,7 +1169,7 @@ body {
 .mic-btn.mic-recording,
 .mic-btn.mic-recording:hover:not(:disabled) {
   background: var(--error);
-  color: #fff;
+  color: var(--bg);
   animation: mic-pulse 1.2s ease-in-out infinite;
 }
 
@@ -1255,7 +1259,7 @@ body {
 }
 
 .mention-url {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
@@ -1410,7 +1414,7 @@ body {
 .btn-primary {
   background: var(--accent-fill);
   border-color: var(--accent-fill);
-  color: #fff;
+  color: var(--on-accent);
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--accent-fill-hover);
@@ -1492,7 +1496,7 @@ body {
 .settings-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--scrim-soft);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -1505,7 +1509,7 @@ body {
 .settings-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 16px;
   width: 100%;
   max-width: 420px;
@@ -1535,7 +1539,8 @@ body {
    direct child so nested section headers (Hints, Skills, Backup…) still scroll. */
 .settings-card > .settings-header {
   position: sticky;
-  top: 0;
+  /* Cancels the card's 16px padding, which sticky offsets are measured from. */
+  top: -16px;
   z-index: 1;
   background: var(--bg-card);
   /* Pull out over the card's 16px padding so scrolling content can't show
@@ -1543,7 +1548,7 @@ body {
   margin: -16px -16px 0;
   padding: 16px 16px 10px;
   border-bottom: 1px solid var(--border);
-  border-radius: 14px 14px 0 0;
+  border-radius: 12px 14px 0 0;
 }
 
 
@@ -1556,6 +1561,7 @@ body {
 
 .onboarding-advanced {
   align-self: center;
+  min-height: 24px;
   margin-top: 4px;
   font-size: 12px;
 }
@@ -1621,7 +1627,7 @@ body {
 .field input,
 .field select {
   background: var(--bg-field);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   color: var(--text);
   padding: 7px 9px;
@@ -1630,9 +1636,9 @@ body {
 }
 .field input:focus,
 .field select:focus {
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 
 /* One-line explanation directly under a field's input — subordinate to the
@@ -1754,7 +1760,7 @@ body {
   width: 100%;
   box-sizing: border-box;
   background: var(--bg-field);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   color: var(--text);
   padding: 7px 9px;
@@ -1781,7 +1787,6 @@ body {
 }
 .repo-drop-types {
   font-size: 11px;
-  opacity: 0.75;
 }
 .repo-files {
   list-style: none;
@@ -1949,7 +1954,7 @@ body {
   cursor: pointer;
 }
 .settings-note.warn {
-  color: var(--warn, #d9822b);
+  color: var(--warn);
 }
 .btn-disabled {
   opacity: 0.5;
@@ -2084,7 +2089,7 @@ body {
 .skills-search {
   width: 100%;
   background: var(--bg-field);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
   color: var(--text);
   padding: 8px 10px;
@@ -2092,9 +2097,9 @@ body {
 }
 
 .skills-search:focus {
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 
 .skills-list {
@@ -2118,7 +2123,7 @@ body {
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--bg-card);
   transition: border-color 0.12s ease;
 }
@@ -2183,15 +2188,15 @@ body {
   border: 1px solid var(--border);
   background: var(--bg-input);
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .skills-tag-version {
-  color: var(--chip-violet-fg);
-  background: var(--chip-violet-bg);
+  color: var(--chip-blue-fg);
+  background: var(--chip-blue-bg);
 }
 
 .skills-tag-source {
@@ -2210,8 +2215,8 @@ body {
 }
 
 .skills-tag-project {
-  color: var(--chip-violet-fg);
-  background: var(--chip-violet-bg);
+  color: var(--chip-blue-fg);
+  background: var(--chip-blue-bg);
 }
 
 .skills-tag-installed {
@@ -2225,7 +2230,7 @@ body {
   gap: 6px;
   padding: 14px 12px;
   border: 1px dashed var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--bg-input);
   color: var(--text-dim);
 }
@@ -2242,7 +2247,7 @@ body {
 
 .skills-form {
   padding: 14px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--bg-card);
 }
 
@@ -2339,7 +2344,7 @@ body {
 
 .conv-item:hover {
   border-color: var(--accent);
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.08);
 }
 
 /* The title/meta/preview stack is one big click target = Continue. */
@@ -2450,21 +2455,21 @@ body {
   flex: 1;
   min-width: 0;
   background: var(--bg-field);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   color: var(--text);
   padding: 6px 9px;
   font-size: 13px;
 }
 .conv-search:focus {
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 .conv-sort {
   flex: none;
   background: var(--bg-field);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   color: var(--text);
   padding: 6px 8px;
@@ -2489,7 +2494,7 @@ body {
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--shadow-2);
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -2517,6 +2522,8 @@ body {
 }
 
 .label-link {
+  min-width: 24px;
+  min-height: 24px;
   background: none;
   border: 0;
   color: var(--accent);
@@ -2593,7 +2600,7 @@ body {
 .label-input {
   width: 100%;
   background: var(--bg-field);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   padding: 5px 8px;
   color: var(--text);
@@ -2615,13 +2622,14 @@ body {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 2px solid transparent;
+  border: 2px solid var(--border-strong);
   cursor: pointer;
   padding: 0;
 }
 
 .label-swatch.is-picked {
   border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
 }
 
 @media (prefers-reduced-transparency: reduce) {

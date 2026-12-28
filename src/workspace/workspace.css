@@ -1,4 +1,4 @@
-/* Brand palette + light/dark variables, shared with the side panel so the
+/* Palette + light/dark variables, shared with the side panel so the
    workspace renders in the same theme. */
 @import '../shared/theme.css';
 
@@ -14,11 +14,8 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 
 .ws-root { display: flex; flex-direction: column; height: 100vh; }
 
-/* Toolbar, not a wall of chips: the brand gradient stays as a thin identity
-   rule (same language as the side panel's header), the row itself is a
-   neutral surface so ~11 nav destinations don't all compete at equal
-   weight — only the active one gets a filled pill (contrast carries the
-   hierarchy, per NN/g). */
+/* Toolbar, not a wall of chips: a neutral row where only the active
+   destination is filled, so contrast carries the hierarchy. */
 .ws-header {
   display: flex;
   align-items: center;
@@ -80,12 +77,12 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-msg-assistant { background: var(--bg-panel); border: 1px solid var(--border); }
 .ws-msg-notice { background: var(--chip-amber-bg); color: var(--chip-amber-fg); }
 .ws-msg p { margin: 0 0 4px; overflow-wrap: anywhere; }
-.ws-msg-role { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 2px; }
+.ws-msg-role { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 2px; }
 .ws-message-empty { margin: 16px 8px; color: var(--text-dim); font-size: 12.5px; text-align: center; }
 .ws-chat-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; max-width: 380px; margin: 0 auto; text-align: center; color: var(--text-dim); font-size: 13px; line-height: 1.5; }
 .ws-chat-empty strong { color: var(--text); font-size: 15px; }
 .ws-chat-empty p { margin: 0; }
-.ws-tag { display: inline-block; padding: 2px 6px; border-radius: 3px; background: var(--chip-slate-bg); color: var(--chip-slate-fg); font-size: 11px; margin-top: 2px; }
+.ws-tag { display: inline-block; padding: 2px 6px; border-radius: 6px; background: var(--chip-slate-bg); color: var(--chip-slate-fg); font-size: 11px; margin-top: 2px; }
 .ws-plan { border-top: 1px solid var(--border); padding: 8px; font-size: 12px; }
 .ws-plan-step { padding: 2px 0; }
 .ws-plan-done { color: var(--text-dim); text-decoration: line-through; }
@@ -109,13 +106,16 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-project-swatch { width: 14px; height: 14px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; flex-shrink: 0; }
 .ws-project-swatch-none { background: var(--border); cursor: default; }
 .ws-project-swatches { display: flex; gap: 5px; }
-.ws-project-swatches .ws-project-swatch.is-selected { border-color: var(--text); }
+/* Pickable swatches: 24px targets (WCAG 2.5.8) with a visible outline, since
+   the pale fills alone fall below 3:1. */
+.ws-project-swatches .ws-project-swatch { width: 24px; height: 24px; border-color: var(--border-strong); }
+.ws-project-swatches .ws-project-swatch.is-selected { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
 .ws-project-form { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
-.ws-project-form input[type="text"] { flex: 1; max-width: 240px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-size: 13px; }
+.ws-project-form input[type="text"] { flex: 1; max-width: 240px; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-field); color: var(--text); font-size: 13px; }
 
 /* Small status chip (audit result). Uses the WCAG-checked chip
    tokens from the shared theme. */
-.ws-chip { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; flex-shrink: 0; }
+.ws-chip { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; flex-shrink: 0; }
 .ws-chip-ok { background: var(--chip-green-bg); color: var(--chip-green-fg); }
 .ws-chip-paused { background: var(--bg-input); color: var(--text-dim); }
 .ws-chip-error { background: var(--chip-red-bg); color: var(--chip-red-fg); }
@@ -137,7 +137,7 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-role-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
 .ws-role-table td { padding: 8px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .ws-role-table td:first-child { width: 60%; }
-.ws-role-table select { width: 100%; padding: 5px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-size: 13px; }
+.ws-role-table select { width: 100%; padding: 5px 6px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-field); color: var(--text); font-size: 13px; }
 /* .field's shared `flex: 1 1 150px` is meant for a horizontal .field-row (150px
    min *width*, wrapping); a standalone .field as a direct child of a column
    .site-form (this form) inherits that as a 150px min *height* instead,
@@ -151,16 +151,16 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-data-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ws-data-header h2 { margin: 0; font-size: 16px; }
 .ws-data-dims { color: var(--text-dim); font-size: 13px; flex: 1; }
-.ws-filter-badge { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--chip-amber-bg); color: var(--chip-amber-fg); }
+.ws-filter-badge { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--chip-amber-bg); color: var(--chip-amber-fg); }
 .ws-data-toolbar { display: flex; align-items: center; gap: 8px; }
-.ws-data-filter { flex: 1; max-width: 280px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-size: 13px; }
+.ws-data-filter { flex: 1; max-width: 280px; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-field); color: var(--text); font-size: 13px; }
 .ws-data-count { font-size: 12px; color: var(--text-dim); }
-.ws-data-page-size select { font-size: 12px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 3px; background: var(--bg-field); color: var(--text); }
+.ws-data-page-size select { font-size: 12px; padding: 2px 4px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-field); color: var(--text); }
 .ws-data-export-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .ws-data-export-chip { padding: 3px 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 11px; cursor: pointer; }
 .ws-data-export-chip:hover { border-color: var(--accent); }
 .ws-data-export-chip.is-active { background: var(--brand-soft); border-color: var(--accent); font-weight: 600; }
-.ws-data-table-wrap { overflow: auto; flex: 1; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); }
+.ws-data-table-wrap { overflow: auto; flex: 1; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
 .ws-data-table { border-collapse: collapse; font-size: 13px; width: 100%; }
 .ws-data-table th, .ws-data-table td { padding: 4px 8px; border: 1px solid var(--border); text-align: left; white-space: nowrap; }
 .ws-data-table th { background: var(--bg-panel); position: sticky; top: 0; z-index: 1; user-select: none; }
@@ -176,17 +176,17 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-data-total-rows { font-size: 12px; color: var(--text-dim); margin-left: auto; }
 
 /* ===== Buttons / helpers (mirrors the side panel's .btn family) ===== */
-.btn { display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); cursor: pointer; font-size: 13px; line-height: 1.4; }
+.btn { display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; font-size: 13px; line-height: 1.4; }
 .btn:hover:not(:disabled) { background: var(--brand-soft); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn-small { padding: 3px 8px; font-size: 12px; }
-.btn-primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+.btn-primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { background: var(--accent-fill-hover); }
 
-.ws-btn { padding: 5px 11px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); cursor: pointer; font-size: 13px; }
+.ws-btn { padding: 5px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; font-size: 13px; }
 .ws-btn:hover:not(:disabled) { background: var(--brand-soft); }
 .ws-btn:disabled { opacity: 0.5; cursor: default; }
-.ws-btn-primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+.ws-btn-primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .ws-btn-primary:hover:not(:disabled) { background: var(--accent-fill-hover); }
 .ws-btn-quiet { border: none; background: transparent; color: var(--text-dim); padding: 2px 6px; }
 .ws-btn-quiet:hover:not(:disabled) { color: var(--error); background: transparent; }
@@ -196,29 +196,29 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 
 /* ===== Composer (left rail) ===== */
 .ws-composer { border-top: 1px solid var(--border); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-.ws-composer-input { width: 100%; min-height: 52px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-family: inherit; font-size: 13px; resize: vertical; }
+.ws-composer-input { width: 100%; min-height: 52px; padding: 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-field); color: var(--text); font-family: inherit; font-size: 13px; resize: vertical; }
 .ws-composer .ws-btn-primary { align-self: flex-end; }
 
 /* ===== Memory page ===== */
 .ws-memory-page { display: flex; height: 100%; gap: 16px; }
 .ws-memory-list-pane { width: 280px; display: flex; flex-direction: column; gap: 8px; }
-.ws-memory-search { padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-size: 12px; }
+.ws-memory-search { padding: 5px 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-field); color: var(--text); font-size: 12px; }
 .ws-memory-filters { display: flex; gap: 6px; }
-.ws-memory-filters select { flex: 1; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-field); color: var(--text); font-size: 12px; }
+.ws-memory-filters select { flex: 1; padding: 4px 6px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-field); color: var(--text); font-size: 12px; }
 .ws-memory-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; }
 .ws-memory-item { padding: 6px 10px; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; gap: 8px; align-items: center; }
 .ws-memory-item:hover { background: var(--brand-soft); }
 .ws-memory-item.is-active { background: var(--brand-soft); border-left: 2px solid var(--accent); }
 .ws-memory-item-label { font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ws-memory-empty { padding: 12px; font-style: italic; }
-.ws-memory-badge { font-size: 10px; padding: 1px 5px; border-radius: 3px; text-transform: uppercase; white-space: nowrap; }
+.ws-memory-badge { font-size: 11px; padding: 1px 5px; border-radius: 6px; text-transform: uppercase; white-space: nowrap; }
 .ws-memory-badge-active { background: var(--chip-slate-bg); color: var(--chip-slate-fg); }
 .ws-memory-badge-stale { background: var(--chip-amber-bg); color: var(--chip-amber-fg); }
 .ws-memory-badge-superseded { background: var(--chip-red-bg); color: var(--chip-red-fg); }
 .ws-memory-badge-pending { background: var(--chip-blue-bg); color: var(--chip-blue-fg); }
 .ws-memory-review { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 6px; background: var(--chip-amber-bg); color: var(--chip-amber-fg); font-size: 12px; }
 .ws-memory-review strong { font-size: 13px; }
-.ws-memory-pending-hint { padding: 8px 10px; border-radius: 4px; background: var(--chip-blue-bg); color: var(--chip-blue-fg); font-size: 13px; }
+.ws-memory-pending-hint { padding: 8px 10px; border-radius: 8px; background: var(--chip-blue-bg); color: var(--chip-blue-fg); font-size: 13px; }
 .ws-memory-pending-hint a { color: inherit; }
 .ws-memory-detail { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .ws-memory-detail h2 { margin: 0; }
@@ -271,7 +271,7 @@ html, body, #app { margin: 0; height: 100%; font-family: -apple-system, BlinkMac
 .ws-notebook-search {
   flex: 1;
   padding: 6px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--bg-field);
   color: var(--text);

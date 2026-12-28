@@ -233,7 +233,7 @@ async function buildSegment(scene: SceneDef, cap: Captured): Promise<{ mp4: stri
   const aConcat = aParts.map((_, i) => `[a${i}]`).join('') + `concat=n=${n}:v=0:a=1[ac]`;
   const graph =
     [...vParts, ...aParts, vConcat, aConcat].join(';') +
-    `;[vc]scale=1280:800:force_original_aspect_ratio=decrease,pad=1280:800:(ow-iw)/2:(oh-ih)/2:color=0x1c1726,fps=30[v]` +
+    `;[vc]scale=1280:800:force_original_aspect_ratio=decrease,pad=1280:800:(ow-iw)/2:(oh-ih)/2:color=0x11171d,fps=30[v]` +
     `;[ac]loudnorm=I=-18:TP=-2[a]`;
 
   const mp4 = join(WORK, 'seg', `${scene.id}.mp4`);

@@ -1,5 +1,10 @@
 # Visual design review — CANChat Agent side panel
 
+> **Superseded palette.** The purple/magenta palette recommended below has been
+> replaced by cool neutrals with a single deep-blue accent. Current tokens are in
+> [theme.css](../src/shared/theme.css); their WCAG 2.2 AA contrast is enforced by
+> [theme.test.ts](../src/shared/theme.test.ts). The layout guidance still applies.
+
 **Goal:** make the extension *beautiful, minimalist, accessible, and easy to learn*, using
 the MySSC+ purple/magenta palette as a brand base. Evaluated against Nielsen Norman
 Group's [5 principles of visual design](https://www.nngroup.com/articles/principles-visual-design/)
