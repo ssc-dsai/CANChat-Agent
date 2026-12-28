@@ -3,21 +3,13 @@ import { getSettingsForEdit, saveSettings } from '../background/storage';
 import { DEFAULT_PROMPTS, pruneEmptyOverrides } from '../shared/promptDefaults';
 import type { PromptKey, Settings } from '../shared/types';
 
-// Lets a user replace (not append — that's settings.systemPrompt) the six
-// notebook/graph/studio synthesis prompts. The core agent system prompt and
+// Lets a user replace (not append — that's settings.systemPrompt) the
+// notebook overview prompt. The core agent system prompt and
 // tool-behavior prompts (rerank, query-variant, reflection) are deliberately
 // not exposed here — see src/shared/promptDefaults.ts.
 
 const PROMPT_LABELS: Record<PromptKey, string> = {
   notebookOverview: 'Notebook overview',
-  graphExtraction: 'Knowledge graph extraction',
-  graphExtractionSentence: 'Knowledge graph extraction (target-sentence mode)',
-  graphExtractionGleaning: 'Knowledge graph extraction (gleaning follow-up)',
-  graphRelationTyping: 'Knowledge graph relation typing',
-  communitySummary: 'Theme (community) summary',
-  studioBriefing: 'Studio: Briefing',
-  studioFaq: 'Studio: FAQ',
-  studioStudyGuide: 'Studio: Study guide',
 };
 
 const PROMPT_KEYS = Object.keys(DEFAULT_PROMPTS) as PromptKey[];
@@ -74,7 +66,7 @@ export function PromptsSection() {
         <strong>Prompts</strong>
       </summary>
       <p class="settings-note">
-        Replace the built-in prompts for the notebook overview, knowledge graph, and studio features. Leave a field
+        Replace the built-in prompt for the notebook overview. Leave a field
         blank (or Reset) to use the default. The core agent prompt and internal tool-behavior prompts are not
         editable here, to keep citations and tool-calling working reliably.
       </p>

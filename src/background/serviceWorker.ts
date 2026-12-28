@@ -21,10 +21,8 @@
 import type { BackgroundEvent, RepoInfo, RuntimeRequest, SidebarCommand, TestConnectionResponse } from '../shared/messages';
 import { MAIL_REPO } from '../shared/graphMail';
 import { AgentRuntime } from './agentRuntime';
-import { learnRecorderState, recordLearnEvent, startLearnRecording, stopLearnRecording } from './learning';
 import { LlmError, testConnection, transcribe } from './llmProvider';
 import {
-  graphGet,
   notebookGet,
   repoDelete,
   repoDeleteDoc,
@@ -36,21 +34,7 @@ import {
   repoList,
 } from './offscreenClient';
 import { generateNotebookOverview, isOverviewStale } from './notebookOverview';
-import {
-  buildRepoGraph,
-  buildRepoGraphInstant,
-  buildRepoGraphQuick,
-  getDocWindows,
-  type GraphBuildBackboneProgress,
-  type GraphBuildInstantProgress,
-  type GraphBuildProgress,
-} from './graphExtract';
-import { graphBuilding, graphBuildProgress } from './graphBuildState';
-import { generateStudioOutput } from './studioOutputs';
-import { studioGet } from './offscreenClient';
-import { resolveSentenceCitations } from './sentenceResolve';
 import type { NotebookOverview } from '../shared/types';
-import type { DocGraph } from '../shared/docGraph';
 import { ingestFilesBatch } from './repoIngest';
 import { indexMailbox, type MailSyncProgress } from './mailIngest';
 import {
@@ -81,7 +65,7 @@ import { memoryIndexRemove, memoryIndexUpsert } from './memoryIndex';
 import { getVaultState, noteVaultUserActivity, registerVaultAutoLock, setVaultActivityPolicy, vaultDecrypt, vaultEncrypt } from './vault';
 import { withSwKeepalive } from './swKeepalive';
 import { isTrustedExtensionSender } from '../shared/messageValidation';
-import { authorizePort, authorizeRuntimeMessage, senderHostMatches, type ExtensionIdentity } from '../shared/senderTrust';
+import { authorizePort, authorizeRuntimeMessage, type ExtensionIdentity } from '../shared/senderTrust';
 
 function extensionIdentity(): ExtensionIdentity {
   return { id: chrome.runtime.id, root: chrome.runtime.getURL('') };
@@ -291,13 +275,6 @@ function broadcast(event: BackgroundEvent): void {
   }
 }
 
-function broadcastNotice(text: string): void {
-  broadcast({
-    type: 'chat_message',
-    message: { role: 'notice', text, timestamp: new Date().toISOString() },
-  });
-}
-
 // One runtime for the whole extension — a single conversation/agent loop shared
 // by whichever panel is open.
 const runtime = new AgentRuntime(broadcast);
@@ -355,20 +332,6 @@ chrome.runtime.onConnect.addListener((port) => {
         break;
       case 'undo_exchange':
         runtime.undoLastExchange();
-        break;
-      case 'start_learn_mode':
-        void (async () => {
-          const result = await startLearnRecording();
-          if (result.ok) broadcastNotice(`Learn mode started for ${result.recording?.targetHost ?? 'this site'}.`);
-          else broadcastNotice(result.error ?? 'Could not start learn mode.');
-        })();
-        break;
-      case 'stop_learn_mode':
-        void (async () => {
-          const result = await stopLearnRecording();
-          if (result.ok) broadcastNotice(`Saved a learned playbook: /${result.skill?.name ?? 'learned-playbook'}.`);
-          else broadcastNotice(result.error ?? 'Could not stop learn mode.');
-        })();
         break;
       case 'load_conversation':
         void runtime.loadConversation(command.id);
@@ -448,19 +411,10 @@ chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendRespo
     sendResponse({ ok: false, error: 'Invalid extension request.' });
     return false;
   }
-  // Sender gate: everything except the content-script allowlist
-  // (CONTENT_SCRIPT_MESSAGE_TYPES) must come from one of our extension pages.
+  // Sender gate: every message must come from one of our extension pages.
   const auth = authorizeRuntimeMessage(request.type, sender, extensionIdentity());
   if (!auth.ok) {
     sendResponse({ ok: false, error: auth.error });
-    return false;
-  }
-  if (
-    auth.kind === 'content_script' &&
-    request.type === 'learn_record_event' &&
-    !senderHostMatches(sender, request.event?.page?.host ?? '')
-  ) {
-    sendResponse({ ok: false, error: 'Learn event page does not match the sending tab.' });
     return false;
   }
   if (request.type === 'stop_task') {
@@ -518,112 +472,6 @@ chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendRespo
       const settings = await getSettings();
       if (!settings) return { ok: false, error: 'No model configured. Open Settings first.' };
       return generateNotebookOverview(settings, request.repo);
-    })
-      .then(sendResponse)
-      .catch((e) => sendResponse({ ok: false, error: String(e) }));
-    return true;
-  }
-  if (request.type === 'notebook_graph_get') {
-    (async () => {
-      const [graphRes, docsRes] = await Promise.all([graphGet(request.repo), repoDocs(request.repo)]);
-      const graph = (graphRes.ok ? graphRes.result : null) as DocGraph | null;
-      const docs = (docsRes.ok ? docsRes.result : []) as Array<{ id: string; name: string }>;
-      return {
-        ok: true,
-        graph,
-        docCount: docs.length,
-        docs: docs.map((d) => ({ id: d.id, name: d.name })),
-        building: graphBuilding.has(request.repo),
-        progress: graphBuildProgress.get(request.repo),
-      };
-    })()
-      .then(sendResponse)
-      .catch((e) => sendResponse({ ok: false, error: String(e) }));
-    return true;
-  }
-  if (request.type === 'notebook_doc_windows') {
-    getSettings()
-      .then((settings) => getDocWindows(request.repo, request.docId, settings ?? undefined))
-      .then(sendResponse)
-      .catch((e) => sendResponse({ ok: false, error: String(e) }));
-    return true;
-  }
-  if (request.type === 'notebook_graph_build') {
-    // The UI polls notebook_graph_get meanwhile for per-doc progress
-    // (checkpointed each doc). withSwKeepalive keeps the SW's idle timer from
-    // firing mid-build — see swKeepalive.ts for why that's needed even with a
-    // kept-open response channel.
-    withSwKeepalive(async () => {
-      if (graphBuilding.has(request.repo)) return { ok: false, error: 'A graph build is already running for this notebook.' };
-      const onProgress = (p: GraphBuildBackboneProgress | GraphBuildProgress | GraphBuildInstantProgress) =>
-        graphBuildProgress.set(request.repo, p);
-      // The Instant tier clusters already-computed embeddings — it makes zero
-      // model calls of any kind, so unlike every other mode it doesn't need a
-      // main model configured at all. Branch before the settings gate below.
-      if (request.mode === 'instant') {
-        const controller = new AbortController();
-        graphBuilding.set(request.repo, controller);
-        try {
-          return await buildRepoGraphInstant(request.repo, { signal: controller.signal, onProgress });
-        } finally {
-          graphBuilding.delete(request.repo);
-          graphBuildProgress.delete(request.repo);
-        }
-      }
-      const settings = await getSettings();
-      if (!settings) return { ok: false, error: 'No model configured. Open Settings first.' };
-      const controller = new AbortController();
-      graphBuilding.set(request.repo, controller);
-      try {
-        // Default ("Quick"): the on-device NER backbone plus a bounded,
-        // corpus-size-independent layer of LLM enrichment (community themes +
-        // typed-relation upgrades) — see buildRepoGraphQuick's doc comment.
-        // "Full" is the only mode still routed to the old window/sentence
-        // LLM extraction, whose call count scales with document count.
-        if (request.mode !== 'full') {
-          return await buildRepoGraphQuick(settings, request.repo, {
-            rebuild: request.rebuild,
-            signal: controller.signal,
-            onProgress,
-          });
-        }
-        return await buildRepoGraph(settings, request.repo, {
-          rebuild: request.rebuild,
-          mode: 'full',
-          signal: controller.signal,
-          onProgress,
-        });
-      } finally {
-        graphBuilding.delete(request.repo);
-        graphBuildProgress.delete(request.repo);
-      }
-    })
-      .then(sendResponse)
-      .catch((e) => sendResponse({ ok: false, error: String(e) }));
-    return true;
-  }
-  if (request.type === 'notebook_graph_cancel') {
-    graphBuilding.get(request.repo)?.abort(new DOMException('Graph build stopped by user.', 'AbortError'));
-    sendResponse({ ok: true });
-    return false;
-  }
-  if (request.type === 'notebook_graph_evidence') {
-    resolveSentenceCitations(request.repo, request.sentenceIds)
-      .then((citations) => sendResponse({ ok: true, citations }))
-      .catch((e) => sendResponse({ ok: false, error: String(e), citations: [] }));
-    return true;
-  }
-  if (request.type === 'notebook_studio_get') {
-    studioGet(request.repo)
-      .then((r) => sendResponse({ ok: true, doc: r.ok ? r.result : { outputs: {} } }))
-      .catch((e) => sendResponse({ ok: false, error: String(e), doc: { outputs: {} } }));
-    return true;
-  }
-  if (request.type === 'notebook_studio_generate') {
-    withSwKeepalive(async () => {
-      const settings = await getSettings();
-      if (!settings) return { ok: false, error: 'No model configured. Open Settings first.' };
-      return generateStudioOutput(settings, request.repo, request.kind);
     })
       .then(sendResponse)
       .catch((e) => sendResponse({ ok: false, error: String(e) }));
@@ -886,22 +734,6 @@ chrome.runtime.onMessage.addListener((request: RuntimeRequest, sender, sendRespo
   }
   if (request.type === 'project_set_active') {
     setActiveProjectId(request.id).then(() => sendResponse({ ok: true }));
-    return true;
-  }
-  if (request.type === 'learn_record_event') {
-    recordLearnEvent(request.event).then(() => sendResponse({ ok: true }));
-    return true;
-  }
-  if (request.type === 'learn_get_state') {
-    // Answered from the sender's own URL, so a page learns only whether *it* is
-    // being recorded — never which other site is.
-    let host = '';
-    try {
-      host = new URL(sender.url ?? '').hostname;
-    } catch {
-      /* no host: reports inactive */
-    }
-    learnRecorderState(host).then(sendResponse);
     return true;
   }
   if (request.type === 'probe_environment') {

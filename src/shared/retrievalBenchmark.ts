@@ -1,9 +1,7 @@
 // Versioned deterministic fixture for detecting retrieval regressions. Synthetic
-// vectors deliberately isolate semantic, exact-token, and graph-only wins; this
+// vectors deliberately isolate semantic and exact-token wins; this
 // is a repeatable engineering benchmark, not a claim about production quality.
 
-import type { DocGraph } from './docGraph';
-import { rankGraphEvidence } from './graphRetrieval';
 import { hybridSearch, multiHybridSearch } from './hybridSearch';
 import { evaluateRetrieval, type RetrievalEvaluationCase, type RetrievalMetrics } from './retrievalEvaluation';
 import { normalizeVector, quantizeVector, scoreVectors, type ChunkInput, type SearchHit } from './vectorSearch';
@@ -11,9 +9,6 @@ import { normalizeVector, quantizeVector, scoreVectors, type ChunkInput, type Se
 export const RETRIEVAL_BENCHMARK_VERSION = 1;
 export const RETRIEVAL_BENCHMARK_THRESHOLDS = {
   hybridHitAt1: 0.6,
-  graphAssistedHitAt1: 1,
-  graphAssistedRecallAt3: 1,
-  graphAssistedMrr: 1,
 } as const;
 
 interface BenchmarkCase extends RetrievalEvaluationCase {
@@ -29,7 +24,7 @@ export interface RetrievalBenchmarkVariant {
 
 export interface RetrievalBenchmarkResult {
   version: number;
-  variants: Record<'dense' | 'hybrid' | 'multiQuery' | 'graphAssisted', RetrievalBenchmarkVariant>;
+  variants: Record<'dense' | 'hybrid' | 'multiQuery', RetrievalBenchmarkVariant>;
 }
 
 const chunks: ChunkInput[] = [
@@ -82,43 +77,6 @@ const perDimScale = [1, 1];
 const vectors = new Int8Array(rawVectors.length * dim);
 rawVectors.forEach((vector, i) => vectors.set(quantizeVector(normalizeVector(vector), perDimScale), i * dim));
 
-const graph: DocGraph = {
-  version: 1,
-  corpusRevision: 1,
-  processedDocIds: ['d0', 'd1', 'd2', 'd3', 'd4'],
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  nodes: [
-    {
-      id: 'atlas',
-      type: 'initiative',
-      label: 'Program Northstar',
-      aliases: ['Project Atlas'],
-      summary: 'A strategic digital program with assigned ownership.',
-      evidenceSentenceIds: ['s-atlas'],
-      docIds: ['d1'],
-    },
-    {
-      id: 'cloud',
-      type: 'strategy',
-      label: 'Cloud migration',
-      aliases: ['Modernization roadmap'],
-      summary: 'A staged migration governed between delivery waves.',
-      evidenceSentenceIds: ['s-cloud'],
-      docIds: ['d3'],
-    },
-  ],
-  edges: [],
-  communities: [
-    {
-      id: 'modernization',
-      title: 'Cloud modernization',
-      summary: 'Migration waves and governance checkpoints.',
-      nodeIds: ['cloud'],
-      evidenceSentenceIds: ['s-cloud'],
-    },
-  ],
-};
-
 const cases: BenchmarkCase[] = [
   {
     id: 'semantic-architecture',
@@ -133,20 +91,6 @@ const cases: BenchmarkCase[] = [
     queryVariants: ['XJ-9000', 'replacement part XJ-9000'],
     queryVector: [1, 0],
     relevantChunkIndices: [2],
-  },
-  {
-    id: 'entity-alias',
-    query: 'Who owns Project Atlas?',
-    queryVariants: ['Who owns Project Atlas?', 'Northstar responsibility'],
-    queryVector: [1, 0],
-    relevantChunkIndices: [1],
-  },
-  {
-    id: 'community-theme',
-    query: 'cloud migration strategy',
-    queryVariants: ['cloud migration strategy', 'modernization roadmap'],
-    queryVector: [1, 0],
-    relevantChunkIndices: [3],
   },
   {
     id: 'ordinary-topic',
@@ -170,7 +114,6 @@ export function runRetrievalBenchmark(): RetrievalBenchmarkResult {
     dense: {},
     hybrid: {},
     multiQuery: {},
-    graphAssisted: {},
   };
 
   for (const testCase of cases) {
@@ -186,16 +129,6 @@ export function runRetrievalBenchmark(): RetrievalBenchmarkResult {
       ...base,
       queryVectors,
       queries: testCase.queryVariants,
-      k: chunks.length,
-    }));
-    const supplementalRankings = testCase.queryVariants
-      .map((query) => rankGraphEvidence(graph, query, chunks))
-      .filter((ranking) => ranking.length > 0);
-    rankings.graphAssisted[testCase.id] = indices(multiHybridSearch({
-      ...base,
-      queryVectors,
-      queries: testCase.queryVariants,
-      supplementalRankings,
       k: chunks.length,
     }));
   }

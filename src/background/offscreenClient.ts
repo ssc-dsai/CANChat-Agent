@@ -13,14 +13,11 @@ import type {
   ExtractOfficeResponse,
   ExtractPdfRequest,
   ExtractPdfResponse,
-  NerLocalRequest,
-  NerLocalResponse,
   RepoRequest,
   RepoResponse,
   RepoKind,
 } from '../shared/messages';
-import type { NotebookOverview, StudioDoc } from '../shared/types';
-import type { DocGraph } from '../shared/docGraph';
+import type { NotebookOverview } from '../shared/types';
 
 // pdf.js needs a DOM/worker context the service worker can't provide, so it
 // runs in an offscreen document created on demand.
@@ -158,18 +155,6 @@ export async function embedLocal(texts: string[], model?: string, signal?: Abort
   return sendOffscreen<EmbedLocalResponse>(request, signal);
 }
 
-/** Extract named-entity spans on-device with the offscreen transformers.js NER model (graph builder fast tier). */
-export async function nerLocal(texts: string[], model?: string, signal?: AbortSignal): Promise<NerLocalResponse> {
-  try {
-    await waitForOffscreen(ensureOffscreen(), signal);
-  } catch (e) {
-    if (signal?.aborted) throw abortReason(signal);
-    return { ok: false, error: `Could not start the local NER model: ${String(e)}` };
-  }
-  const request: NerLocalRequest = { target: 'offscreen', type: 'ner_local', texts, model };
-  return sendOffscreen<NerLocalResponse>(request, signal);
-}
-
 export async function extractOffice(url: string, maxChars?: number): Promise<ExtractOfficeResponse> {
   try {
     await ensureOffscreen();
@@ -245,7 +230,7 @@ export function repoSearch(
   queryVector: number[],
   k: number,
   embedModel?: string,
-  opts: { query?: string; hybrid?: boolean; graphAssist?: boolean; queryVectors?: number[][]; queries?: string[]; signal?: AbortSignal } = {},
+  opts: { query?: string; hybrid?: boolean; queryVectors?: number[][]; queries?: string[]; signal?: AbortSignal } = {},
 ): Promise<RepoResponse> {
   return repoRequest({
     target: 'offscreen-repo',
@@ -258,7 +243,6 @@ export function repoSearch(
     query: opts.query,
     queries: opts.queries,
     hybrid: opts.hybrid,
-    graphAssist: opts.graphAssist,
   }, opts.signal);
 }
 
@@ -304,37 +288,4 @@ export function notebookSet(repo: string, overview: NotebookOverview): Promise<R
 
 export function notebookSample(repo: string, maxChunks?: number): Promise<RepoResponse> {
   return repoRequest({ target: 'offscreen-repo', op: 'notebookSample', repo, maxChunks });
-}
-
-export function graphGet(repo: string): Promise<RepoResponse> {
-  return repoRequest({ target: 'offscreen-repo', op: 'graphGet', repo });
-}
-
-/** Same as graphGet, but without the staleness gate -- see repoGraphGetRaw. */
-export function graphGetRaw(repo: string): Promise<RepoResponse> {
-  return repoRequest({ target: 'offscreen-repo', op: 'graphGetRaw', repo });
-}
-
-export function graphSnapshot(repo: string): Promise<RepoResponse> {
-  return repoRequest({ target: 'offscreen-repo', op: 'graphSnapshot', repo });
-}
-
-export function graphSet(repo: string, graph: DocGraph, expectedRevision: number): Promise<RepoResponse> {
-  return repoRequest({ target: 'offscreen-repo', op: 'graphSet', repo, graph, expectedRevision });
-}
-
-export function docChunks(repo: string, docId: string, signal?: AbortSignal): Promise<RepoResponse> {
-  return repoRequest({ target: 'offscreen-repo', op: 'docChunks', repo, docId }, signal);
-}
-
-export function docVectors(repo: string, docId: string, signal?: AbortSignal): Promise<RepoResponse> {
-  return repoRequest({ target: 'offscreen-repo', op: 'docVectors', repo, docId }, signal);
-}
-
-export function studioGet(repo: string): Promise<RepoResponse> {
-  return repoRequest({ target: 'offscreen-repo', op: 'studioGet', repo });
-}
-
-export function studioSet(repo: string, doc: StudioDoc, expectedRevision: number): Promise<RepoResponse> {
-  return repoRequest({ target: 'offscreen-repo', op: 'studioSet', repo, doc, expectedRevision });
 }

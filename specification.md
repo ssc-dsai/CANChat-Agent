@@ -387,8 +387,7 @@ A turn-based loop over the OpenAI chat API with tool calling.
   `search_known_sites`, `list_mcp_tools`, `list_webmcp_tools`, `sharepoint_search`,
   `microsoft365_search`, `read_tab_group`, `search_repo`, `list_repos`, `use_skill`, `set_plan`,
   `update_plan`, `record_finding`, `export_data`, `create_file`, `read_pdf`,
-  `read_office_document`, `get_video_transcript`, `read_app_content`, and
-  `query_pointer_target`.
+  `read_office_document`, `get_video_transcript`, and `read_app_content`.
 - Everything else (e.g. `navigate`, `open_url`, `search_web`, `capture_full_page`,
   `add_to_repo`, memory tools) is stateful-but-benign:
   sequential, no approval card.
@@ -946,7 +945,7 @@ project exists).
 `background/llmProvider.ts` `resolveModelForRole`): routes background/utility
 LLM calls to a different named endpoint than the main chat model, without
 touching `complete()` itself or its ~11 existing call sites' positional
-arguments. `ModelRole` is `'main' | 'utility' | 'knowledgeGraph' |
+arguments. `ModelRole` is `'main' | 'utility' |
 'reflection' | 'plan' | 'vision'`; `'main'` (the user-facing chat loop and its final answer,
 `agentRuntime.ts` lines ~1766/1973) is never routed. `Settings.modelProfiles`
 holds named alternate endpoints (baseUrl/apiKey/model/apiVersion/temperature/
@@ -961,9 +960,6 @@ role:
 - `'utility'` — conversation title/summary, self-check verify gate, skill
   distillation, old-tool-output compaction (`summarizeEvicted`), RAG query
   paraphrase and rerank.
-- `'knowledgeGraph'` — entity/relationship extraction and graph community
-  summaries. An unassigned role inherits `'utility'`, then the main model, so
-  existing Utility-routed graph builds retain their behavior.
 - `'reflection'` — lesson-learning (`maybeLearnLesson`), memory extraction
   (`reflectMemories`), the merge-vs-supersede adjudication call.
 - `'plan'` — scoped multi-step research subtasks (`runScopedSubtask`).
@@ -1076,7 +1072,7 @@ results) and a full-size image viewer (`ImageViewer`, for snapshots).
 Knowledge base management lives in its own dedicated **Notebooks Workspace** (`notebooks.html` / `NotebooksWorkspace.tsx`),
 accessed via the header's Knowledge icon or `#` composer mentions. It features a **Master-Detail NotebookLM layout**
 with two sub-tabs:
-- **Notebooks Tab:** Left master list for filtering and selecting repositories; right detail pane featuring sub-tabs for **📄 Overview** (with AI-generated all-encompassing title, key topic chips, and suggested questions), **🕸️ Concept Graph** (GraphRAG entity map and communities), **🎓 Studio Artifacts** (Briefing, FAQ, Study Guide), and **📁 Documents**. Includes 1-click **Export Knowledge Base (HTML)** (`exportKnowledgeBaseHtml`), which produces a standalone HTML dump with a Table of Contents, AI-generated title, ordered sections (Overview &rarr; Studio &rarr; Graph), and hyperlinked inline reference jump-links (`#ref-...`).
+- **Notebooks Tab:** Left master list for filtering and selecting repositories; right detail pane featuring sub-tabs for **📄 Overview** (with AI-generated all-encompassing title, key topic chips, and suggested questions) and **📁 Documents**. Includes 1-click **Export Knowledge Base (HTML)** (`exportKnowledgeBaseHtml`), which produces a standalone HTML file with the AI-generated title and overview.
 - **Indexing Tab:** Integrated ingestion connectors for Local Files & Folders (`RepoUpload` + drag-and-drop), SharePoint / OneDrive libraries (`SharePointSection`), and Office 365 Mailboxes (`MailboxSection`).
 
 **Trust & auth model.** Capabilities carry a **trust level** and **auth method**, which
@@ -1120,7 +1116,7 @@ folder in that order) and returns the top 20.
   holding the **text-size control** (A− / percentage-reset / A+, whole-panel CSS
   `zoom`, persisted in `localStorage`, applied before first paint to avoid flash;
   clicking it does not dismiss the menu), **Save conversation as HTML**, **Undo**
-  (disabled when nothing to undo or while running), and **Learn mode**.
+  (disabled when nothing to undo or while running).
   The overflow menu exists so the brand title renders untruncated at the
   narrowest (~360px) panel width — guarded by `tests/e2e/header.spec.ts`.
 - **Chat** (`ChatPanel.tsx` + `Markdown.tsx`): Markdown via `marked` + `dompurify`;

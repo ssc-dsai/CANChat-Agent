@@ -3,9 +3,7 @@
 // so it uses the async OPFS API (no sync access handles, which are Worker-only).
 
 import type { ExportedRepo, RepoKind } from '../shared/messages';
-import type { NotebookOverview, StudioDoc } from '../shared/types';
-import type { DocGraph } from '../shared/docGraph';
-import { rankGraphEvidence } from '../shared/graphRetrieval';
+import type { NotebookOverview } from '../shared/types';
 import { hybridSearch, multiHybridSearch } from '../shared/hybridSearch';
 import { buildKeywordIndex, extendKeywordIndex, type KeywordIndex } from '../shared/keywordSearch';
 import { normalizeVector, quantizeVector, searchVectors, type ChunkInput, type SearchHit } from '../shared/vectorSearch';
@@ -20,7 +18,7 @@ import { getVaultState, isVaultUnlocked, vaultDecrypt, vaultEncrypt } from './va
 // doc names, counts, calibration) stay plaintext so the Knowledge list still
 // works while locked. readJson/writeJson below transparently (de)crypt these two
 // files, so every call site is covered with no other change.
-const ENCRYPTED_FILES = new Set(['chunks.json', 'keywordIndex.json', 'notebook.json', 'graph.json', 'studio.json']);
+const ENCRYPTED_FILES = new Set(['chunks.json', 'keywordIndex.json', 'notebook.json']);
 
 interface EncEnvelope {
   __enc: string;
@@ -92,19 +90,8 @@ interface RepoSearchData {
   chunkCount: number;
   vectors: Int8Array;
   chunks: ReturnType<typeof enrichChunks>;
-  /**
-   * Lazily-loaded BM25 index. `undefined` = not yet attempted. `repoSearch`
-   * is the only caller that needs this — `repoDocChunks`/`repoDocVectors`
-   * never touch it, so a doc-scoped read never pays to build/read it.
-   */
+  /** Lazily-loaded BM25 index. `undefined` = not yet attempted. */
   keywordIndex?: KeywordIndex;
-  /**
-   * Lazily-loaded graph for this corpus revision. `undefined` = not yet
-   * attempted; `null` = attempted and there is no (or a stale) graph. Once
-   * set, reused across every `repoSearch` call at this revision instead of
-   * re-reading + re-decrypting `graph.json` from OPFS every time.
-   */
-  graph?: DocGraph | null;
 }
 
 const SEARCH_DATA_CACHE_LIMIT = 3;
@@ -123,13 +110,8 @@ function cacheSearchData(repo: string, data: RepoSearchData): void {
 /**
  * The shared source of truth for a repo's decrypted `chunks.json`/
  * `vectors.bin` content at its current corpus revision — read/decrypted from
- * OPFS at most once per revision, then reused by every caller (`repoSearch`,
- * `repoDocChunks`, `repoDocVectors`) until the corpus changes. Before this,
- * the two doc-scoped readers independently re-read + re-decrypted the WHOLE
- * corpus on every single call with no caching at all — a real cost when
- * a graph build calls either once per document in a loop (see
- * `buildRepoGraph`/`runNerBackbone` in graphExtract.ts): a D-document build
- * did D full-corpus reads instead of one.
+ * OPFS at most once per revision, then reused by every `repoSearch` until the
+ * corpus changes.
  *
  * `meta.json` is always read fresh by the caller before this is invoked — it
  * IS the staleness signal a cache hit is checked against (revision +
@@ -214,17 +196,6 @@ async function writeJson(dir: FileSystemDirectoryHandle, file: string, obj: unkn
 
 function corpusRevision(meta: RepoMeta): number {
   return meta.corpusRevision ?? 0;
-}
-
-async function invalidateGraphArtifacts(dir: FileSystemDirectoryHandle): Promise<void> {
-  for (const file of ['graph.json', 'studio.json']) {
-    try {
-      await dir.removeEntry(file);
-    } catch {
-      // Missing artifacts are expected. Revision checks still hide a file if an
-      // underlying filesystem error prevents best-effort removal.
-    }
-  }
 }
 
 async function readVectors(dir: FileSystemDirectoryHandle): Promise<Int8Array> {
@@ -394,16 +365,6 @@ export async function repoAddBatch(
 
   meta.corpusRevision = corpusRevision(meta) + 1;
   await writeJson(dir, 'meta.json', meta);
-  // Deliberately does NOT invalidate (delete) graph.json/studio.json here.
-  // Adding a document only ever grows the corpus, and buildRepoGraph's own
-  // per-document coverage tracking (content-hash gated, see graphExtract.ts)
-  // already handles "this doc is new/changed" incrementally — it would just
-  // see the new doc as pending work on the next build. Deleting the whole
-  // graph on every add destroyed potentially hours of prior extraction work
-  // for no benefit: repoGraphGet/repoStudioGet already refuse to serve a
-  // graph/studio whose corpusRevision is behind the repo's current one (their
-  // own staleness gate, unchanged), so nothing stale is served live — but the
-  // file survives to be built on, and to be included in an archive export.
   searchDataCache.delete(repo);
   return results;
 }
@@ -497,20 +458,13 @@ export async function repoSearch(
   queryVector: number[],
   k: number,
   embedModel?: string,
-  opts: { query?: string; hybrid?: boolean; graphAssist?: boolean; queryVectors?: number[][]; queries?: string[] } = {},
-): Promise<{
-  results: SearchHit[];
-  diagnostics: {
-    graphStatus: 'used' | 'disabled' | 'hybrid_disabled' | 'no_graph' | 'stale_graph' | 'no_match';
-    graphRankingCount: number;
-    graphCandidateCount: number;
-  };
-}> {
+  opts: { query?: string; hybrid?: boolean; queryVectors?: number[][]; queries?: string[] } = {},
+): Promise<{ results: SearchHit[] }> {
   await assertVaultUsable();
   const dir = await repoDir(repo);
   const meta = await readJson<RepoMeta | null>(dir, 'meta.json', null);
   if (!meta || meta.chunkCount === 0) {
-    return { results: [], diagnostics: { graphStatus: 'no_graph', graphRankingCount: 0, graphCandidateCount: 0 } };
+    return { results: [] };
   }
   // Model lock: a query embedded by a different model can't be compared to the
   // stored vectors. Fail loudly so the caller re-indexes rather than returning junk.
@@ -536,7 +490,7 @@ export async function repoSearch(
     // output (see vectorSearch.ts's SearchParams.queryAlreadyNormalized doc
     // comment) — skip scoreVectors' redundant renormalize for it. Every
     // caller's queryVector(s) — single or multi-query (agentRuntime.ts's
-    // graph-assisted expansion embeds each query individually via
+    // query expansion embeds each query individually via
     // `embedChunks`, never averages/composites them) — share the repo's
     // locked embedder identity by the time execution reaches here: the
     // model-lock check above already rejected any mismatched `embedModel`.
@@ -549,37 +503,12 @@ export async function repoSearch(
   const queryVectors = opts.queryVectors?.length ? opts.queryVectors : [queryVector];
   const queries = opts.queries?.length ? opts.queries : opts.query ? [opts.query] : [];
   const multiQuery = queryVectors.length > 1 || queries.length > 1;
-  const hybridEnabled = multiQuery ? opts.hybrid !== false : opts.hybrid === true && !!opts.query;
-  const graphEnabled = opts.graphAssist !== false && hybridEnabled;
-  if (graphEnabled && cached.graph === undefined) {
-    cached.graph = await readJson<DocGraph | null>(dir, 'graph.json', null);
-  }
-  const storedGraph = graphEnabled ? (cached.graph ?? null) : null;
-  const graph = storedGraph && (storedGraph.corpusRevision ?? 0) === corpusRevision(meta) ? storedGraph : null;
-  const supplementalRankings = graph
-    ? queries.map((q) => rankGraphEvidence(graph, q, enrichedChunks)).filter((ranking) => ranking.length > 0)
-    : [];
-  let graphStatus: 'used' | 'disabled' | 'hybrid_disabled' | 'no_graph' | 'stale_graph' | 'no_match';
-  if (opts.graphAssist === false) graphStatus = 'disabled';
-  else if (!hybridEnabled) graphStatus = 'hybrid_disabled';
-  else if (!storedGraph) graphStatus = 'no_graph';
-  else if (!graph) graphStatus = 'stale_graph';
-  else if (supplementalRankings.length === 0) graphStatus = 'no_match';
-  else graphStatus = 'used';
-  const graphCandidateCount = new Set(supplementalRankings.flatMap((ranking) => ranking.map(({ i }) => i))).size;
   const results = multiQuery
-    ? multiHybridSearch({ ...base, queryVectors, queries, hybrid: opts.hybrid !== false, keywordIndex, supplementalRankings })
+    ? multiHybridSearch({ ...base, queryVectors, queries, hybrid: opts.hybrid !== false, keywordIndex })
     : opts.hybrid && opts.query
-      ? hybridSearch({ ...base, queryVector, query: opts.query, keywordIndex, supplementalRankings })
+      ? hybridSearch({ ...base, queryVector, query: opts.query, keywordIndex })
       : searchVectors({ ...base, queryVector });
-  return {
-    results,
-    diagnostics: {
-      graphStatus,
-      graphRankingCount: supplementalRankings.length,
-      graphCandidateCount,
-    },
-  };
+  return { results };
 }
 
 /**
@@ -633,7 +562,7 @@ function b64ToU8(b64: string): Uint8Array {
   return u8;
 }
 
-/** Serialize one repository with all metadata, chunks, vectors, overview, graph, and studio. */
+/** Serialize one repository with all metadata, chunks, vectors, and overview. */
 export async function repoExportOne(repo: string): Promise<ExportedRepo | null> {
   await assertVaultUsable();
   const dir = await repoDir(repo);
@@ -644,17 +573,6 @@ export async function repoExportOne(repo: string): Promise<ExportedRepo | null> 
   const bytes = new Uint8Array(vecs.buffer, vecs.byteOffset, vecs.byteLength);
 
   const notebook = await readJson<unknown>(dir, 'notebook.json', null);
-  // Export whatever is stored, even if its corpusRevision predates the repo's
-  // current one (e.g. a document was added after the graph/studio were last
-  // built) — an archive exists to preserve the user's generated work, and
-  // silently dropping it here on every subsequent export looks like data
-  // loss. Staleness relative to the current corpus is already detected and
-  // surfaced at *use* time (repoSearch's graphEnabled check, repoGraphGet,
-  // GraphPanel's coverage display) via the corpusRevision each artifact
-  // already carries with it, so it's safe — and correct — to carry the
-  // artifact through unconditionally here.
-  const graph = await readJson<DocGraph | null>(dir, 'graph.json', null);
-  const studio = await readJson<StudioDoc | null>(dir, 'studio.json', null);
 
   return {
     name: repo,
@@ -662,8 +580,6 @@ export async function repoExportOne(repo: string): Promise<ExportedRepo | null> 
     chunks,
     vectorsB64: u8ToB64(bytes),
     ...(notebook ? { notebook } : {}),
-    ...(graph ? { graph } : {}),
-    ...(studio ? { studio } : {}),
   };
 }
 
@@ -693,8 +609,6 @@ export async function repoImportOne(repoData: ExportedRepo, targetName?: string)
   await writeVectors(d, new Int8Array(u8.buffer, u8.byteOffset, u8.byteLength));
 
   if (repoData.notebook) await writeJson(d, 'notebook.json', repoData.notebook);
-  if (repoData.graph) await writeJson(d, 'graph.json', repoData.graph);
-  if (repoData.studio) await writeJson(d, 'studio.json', repoData.studio);
 
   searchDataCache.delete(name);
   return { ok: true, name };
@@ -776,7 +690,6 @@ export async function repoDeleteDoc(repo: string, docId: string): Promise<{ remo
   }
   meta.corpusRevision = corpusRevision(meta) + 1;
   await writeJson(dir, 'meta.json', meta);
-  await invalidateGraphArtifacts(dir);
   searchDataCache.delete(repo);
   return { removed: doc.chunkCount, chunkCount: meta.chunkCount };
 }
@@ -820,137 +733,4 @@ export async function repoNotebookSample(
     samples.push({ docId: c.docId, name: c.name, text: c.text });
   }
   return { docs: meta.docs, chunkCount: meta.chunkCount, samples };
-}
-
-// ----- document knowledge graph (per-notebook GraphRAG) -----
-
-/** Atomically capture the document catalogue and corpus revision for a graph build. */
-export async function repoGraphSnapshot(
-  repo: string,
-): Promise<{ docs: Array<{ id: string; name: string }>; corpusRevision: number }> {
-  await assertVaultUsable();
-  const dir = await repoDir(repo);
-  const meta = await readJson<RepoMeta | null>(dir, 'meta.json', null);
-  if (!meta) return { docs: [], corpusRevision: 0 };
-  return {
-    docs: meta.docs.map((d) => ({ id: d.id, name: d.name })),
-    corpusRevision: corpusRevision(meta),
-  };
-}
-
-/** Read the extracted knowledge graph for a repo (null if none). Encrypted at rest. */
-export async function repoGraphGet(repo: string): Promise<DocGraph | null> {
-  await assertVaultUsable();
-  const dir = await repoDir(repo);
-  const [meta, graph] = await Promise.all([
-    readJson<RepoMeta | null>(dir, 'meta.json', null),
-    readJson<DocGraph | null>(dir, 'graph.json', null),
-  ]);
-  if (!meta || !graph || (graph.corpusRevision ?? 0) !== corpusRevision(meta)) return null;
-  return graph;
-}
-
-/**
- * Read the extracted knowledge graph regardless of whether it's stale
- * relative to the repo's current corpusRevision (null only when there's
- * genuinely no graph.json). `repoGraphGet`'s staleness gate is correct for
- * live search/UI use — a stale graph shouldn't silently back a citation or
- * concept map — but `buildRepoGraph` needs the *actual* stored graph to
- * resume its incremental, per-document progress (docCoverage) on top of.
- * Reading through the gated getter there would make every rebuild after any
- * corpus change discard all prior extraction work and start over.
- */
-export async function repoGraphGetRaw(repo: string): Promise<DocGraph | null> {
-  await assertVaultUsable();
-  const dir = await repoDir(repo);
-  return readJson<DocGraph | null>(dir, 'graph.json', null);
-}
-
-/** Persist a graph only if the repository still matches the build's snapshot. */
-export async function repoGraphSet(repo: string, graph: DocGraph, expectedRevision: number): Promise<void> {
-  await assertVaultUsable();
-  const dir = await repoDir(repo);
-  const meta = await readJson<RepoMeta | null>(dir, 'meta.json', null);
-  if (!meta) throw new Error(`Repository "${repo}" no longer exists.`);
-  const current = corpusRevision(meta);
-  if (current !== expectedRevision) {
-    throw new Error('Repository changed while the graph was being built. Rebuild the graph.');
-  }
-  await writeJson(dir, 'graph.json', { ...graph, corpusRevision: current });
-  // The corpus revision is unchanged (only the graph itself was (re)built), so
-  // the revision check in repoSearch's cache wouldn't otherwise notice — drop
-  // the cached search data so the next search picks up the new graph.
-  searchDataCache.delete(repo);
-}
-
-/**
- * The chunks of one document, enriched with their stable chunkId and citable
- * sentence spans — the substrate the graph extractor tags with `[[id]]` tokens so
- * every extracted node/edge can be grounded to exact source sentences.
- */
-export async function repoDocChunks(
-  repo: string,
-  docId: string,
-): Promise<Array<{ chunkId: string; text: string; sentences: CitableSentence[] }>> {
-  await assertVaultUsable();
-  const dir = await repoDir(repo);
-  const meta = await readJson<RepoMeta | null>(dir, 'meta.json', null);
-  if (!meta) return [];
-  const doc = meta.docs.find((d) => d.id === docId);
-  if (!doc) return [];
-  const { chunks } = await getCorpusData(dir, repo, meta);
-  return chunks
-    .slice(doc.chunkStart, doc.chunkStart + doc.chunkCount)
-    .map((c) => ({ chunkId: c.chunkId ?? '', text: c.text, sentences: c.sentences ?? [] }));
-}
-
-/**
- * One document's already-computed embedding vectors (from ingest — never
- * re-embedded), plus the dequantization parameters needed to turn them back
- * into cosine-comparable floats. Mirrors `repoDeleteDoc`'s slice-by-
- * `chunkStart`/`chunkCount` read of `vectors.bin`. Used by the graph builder's
- * embedding-cluster "Instant" tier so it needs zero new embedding calls.
- */
-export async function repoDocVectors(
-  repo: string,
-  docId: string,
-): Promise<{ vectors: Int8Array; dim: number; perDimScale: number[] } | null> {
-  await assertVaultUsable();
-  const dir = await repoDir(repo);
-  const meta = await readJson<RepoMeta | null>(dir, 'meta.json', null);
-  if (!meta) return null;
-  const doc = meta.docs.find((d) => d.id === docId);
-  if (!doc) return null;
-  const dim = meta.dim;
-  const { vectors: vecs } = await getCorpusData(dir, repo, meta);
-  const start = doc.chunkStart * dim;
-  const end = (doc.chunkStart + doc.chunkCount) * dim;
-  return { vectors: vecs.subarray(start, end), dim, perDimScale: meta.perDimScale };
-}
-
-// ----- notebook studio outputs (briefing / FAQ / study guide) -----
-
-/** Read all persisted studio outputs for a repo. */
-export async function repoStudioGet(repo: string): Promise<StudioDoc> {
-  await assertVaultUsable();
-  const dir = await repoDir(repo);
-  const [meta, doc] = await Promise.all([
-    readJson<RepoMeta | null>(dir, 'meta.json', null),
-    readJson<StudioDoc>(dir, 'studio.json', { outputs: {} }),
-  ]);
-  if (!meta || (doc.corpusRevision ?? 0) !== corpusRevision(meta)) return { outputs: {} };
-  return doc;
-}
-
-/** Persist Studio outputs only while their source graph revision is current. */
-export async function repoStudioSet(repo: string, doc: StudioDoc, expectedRevision: number): Promise<void> {
-  await assertVaultUsable();
-  const dir = await repoDir(repo);
-  const meta = await readJson<RepoMeta | null>(dir, 'meta.json', null);
-  if (!meta) throw new Error(`Repository "${repo}" no longer exists.`);
-  const current = corpusRevision(meta);
-  if (current !== expectedRevision) {
-    throw new Error('Repository changed while the Studio output was being generated. Regenerate it.');
-  }
-  await writeJson(dir, 'studio.json', { ...doc, corpusRevision: current });
 }

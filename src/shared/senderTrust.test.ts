@@ -3,9 +3,7 @@ import {
   authorizePort,
   authorizeRuntimeMessage,
   classifySender,
-  CONTENT_SCRIPT_MESSAGE_TYPES,
   isExtensionBackgroundSender,
-  senderHostMatches,
 } from './senderTrust';
 
 const ext = { id: 'abcdefghijklmnop', root: 'chrome-extension://abcdefghijklmnop/' };
@@ -80,17 +78,14 @@ describe('authorizeRuntimeMessage gating table', () => {
   ];
 
   it('allows every type from extension pages', () => {
-    for (const type of [...privileged, 'learn_record_event']) {
+    for (const type of privileged) {
       expect(authorizeRuntimeMessage(type, sidePanel, ext).ok).toBe(true);
       expect(authorizeRuntimeMessage(type, workspaceTab, ext).ok).toBe(true);
     }
     expect(authorizeRuntimeMessage('vault_op', offscreenDoc, ext).ok).toBe(true);
   });
 
-  it('allows only the content-script allowlist from content scripts', () => {
-    expect([...CONTENT_SCRIPT_MESSAGE_TYPES]).toEqual(['learn_record_event', 'learn_get_state']);
-    const ok = authorizeRuntimeMessage('learn_record_event', contentScript, ext);
-    expect(ok).toEqual({ ok: true, kind: 'content_script' });
+  it('rejects every type from content scripts', () => {
     for (const type of privileged) {
       const res = authorizeRuntimeMessage(type, contentScript, ext);
       expect(res.ok, type).toBe(false);
@@ -99,7 +94,7 @@ describe('authorizeRuntimeMessage gating table', () => {
   });
 
   it('rejects foreign senders for every type', () => {
-    for (const type of [...privileged, 'learn_record_event']) {
+    for (const type of privileged) {
       expect(authorizeRuntimeMessage(type, otherExtension, ext).ok).toBe(false);
       expect(authorizeRuntimeMessage(type, {}, ext).ok).toBe(false);
     }
@@ -117,16 +112,5 @@ describe('authorizePort', () => {
 
   it('rejects unknown port names', () => {
     expect(authorizePort('other', sidePanel, ext)).toBe(false);
-  });
-});
-
-describe('senderHostMatches', () => {
-  it('binds a learn event host to the sending frame', () => {
-    expect(senderHostMatches(contentScript, 'example.com')).toBe(true);
-    expect(senderHostMatches(contentScript, 'EXAMPLE.com')).toBe(true);
-    expect(senderHostMatches(contentScript, 'bank.example.org')).toBe(false);
-    expect(senderHostMatches(contentScript, '')).toBe(false);
-    expect(senderHostMatches({}, 'example.com')).toBe(false);
-    expect(senderHostMatches({ url: 'not a url' }, 'example.com')).toBe(false);
   });
 });

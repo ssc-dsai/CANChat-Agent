@@ -4,7 +4,7 @@ import { DEFAULT_PROMPTS, pruneEmptyOverrides, resolvePrompt } from './promptDef
 describe('resolvePrompt', () => {
   it('falls back to the default when no override is set', () => {
     expect(resolvePrompt(undefined, 'notebookOverview')).toBe(DEFAULT_PROMPTS.notebookOverview);
-    expect(resolvePrompt({}, 'graphExtraction')).toBe(DEFAULT_PROMPTS.graphExtraction);
+    expect(resolvePrompt({}, 'notebookOverview')).toBe(DEFAULT_PROMPTS.notebookOverview);
   });
 
   it('uses the override when present and non-blank', () => {
@@ -24,18 +24,16 @@ describe('resolvePrompt', () => {
 
 describe('pruneEmptyOverrides', () => {
   it('drops blank/whitespace-only entries', () => {
-    expect(pruneEmptyOverrides({ notebookOverview: '', graphExtraction: '  ', communitySummary: 'x' })).toEqual({
-      communitySummary: 'x',
-    });
+    expect(pruneEmptyOverrides({ notebookOverview: '  ' })).toBeUndefined();
   });
 
   it('collapses an all-empty result to undefined', () => {
-    expect(pruneEmptyOverrides({ notebookOverview: '', graphExtraction: '  ' })).toBeUndefined();
+    expect(pruneEmptyOverrides({ notebookOverview: '' })).toBeUndefined();
     expect(pruneEmptyOverrides(undefined)).toBeUndefined();
     expect(pruneEmptyOverrides({})).toBeUndefined();
   });
 
   it('leaves well-formed overrides untouched', () => {
-    expect(pruneEmptyOverrides({ studioFaq: 'x', studioBriefing: 'y' })).toEqual({ studioFaq: 'x', studioBriefing: 'y' });
+    expect(pruneEmptyOverrides({ notebookOverview: 'x' })).toEqual({ notebookOverview: 'x' });
   });
 });

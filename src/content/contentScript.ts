@@ -11,7 +11,6 @@
 // =============================================================================
 
 import type { ContentRequest } from '../shared/messages';
-import type { PointerTarget } from '../shared/types';
 import {
   buildElementMap,
   clickAt,
@@ -38,7 +37,6 @@ declare global {
   interface Window {
     __browserAgentInjected?: boolean;
     __browserAgentHandler?: MessageHandler;
-    __browserAgentPointerTarget?: PointerTarget | null;
   }
 }
 
@@ -81,13 +79,6 @@ declare global {
           break;
         case 'ba_element_map':
           sendResponse(buildElementMap());
-          break;
-        case 'ba_get_pointer_target':
-          if (window.__browserAgentPointerTarget) {
-            sendResponse({ ok: true, target: window.__browserAgentPointerTarget });
-          } else {
-            return false;
-          }
           break;
         case 'ba_describe':
           sendResponse(describeElement(request.refIdOrSelector));

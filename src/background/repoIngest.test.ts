@@ -25,17 +25,7 @@ vi.mock('./offscreenClient', () => ({
   repoIngestLocalBatch: (...a: unknown[]) => repoIngestLocalBatchMock(...a),
 }));
 
-// Mocked (not exercised for real): scheduleInstantGraphRefresh's own
-// debounce/build behavior is covered directly in graphExtract.test.ts with
-// fake timers. Here we only assert repoIngest.ts calls it at the right
-// moments -- letting the real 2s-debounced setTimeout run for real in this
-// file would leave a background timer outliving each test.
-const scheduleInstantGraphRefreshMock = vi.fn();
-vi.mock('./graphExtract', () => ({
-  scheduleInstantGraphRefresh: (...a: unknown[]) => scheduleInstantGraphRefreshMock(...a),
-}));
-
-import { flattenForEmbedding, ingestFilesBatch, storeText, unflattenVectors } from './repoIngest';
+import { flattenForEmbedding, ingestFilesBatch, unflattenVectors } from './repoIngest';
 
 // Default settings route through the LOCAL embedder (settings.embedder is
 // unset, and ingestFilesBatch/storeText treat anything other than
@@ -63,7 +53,6 @@ afterEach(() => {
   repoIngestLocalBatchMock.mockReset();
   extractPdfMock.mockReset();
   extractOfficeMock.mockReset();
-  scheduleInstantGraphRefreshMock.mockReset();
 });
 
 describe('flattenForEmbedding / unflattenVectors', () => {
@@ -210,51 +199,5 @@ describe('ingestFilesBatch (external embedder)', () => {
     expect(results.every((r) => !r.ok)).toBe(true);
     expect(results.every((r) => !r.ok && r.error?.includes('embedder unavailable'))).toBe(true);
     expect(repoAddBatchMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('background Instant-tier refresh scheduling', () => {
-  it('ingestFilesBatch (local): schedules a refresh once per successful batch, not once per file', async () => {
-    const files = [textFile('a.txt', 'alpha'), textFile('b.txt', 'beta'), textFile('c.txt', 'gamma')];
-    repoIngestLocalBatchMock.mockImplementation((_repo: string, docs: Array<{ chunks: string[] }>) => Promise.resolve(okBatchResult(docs)));
-
-    await ingestFilesBatch(settings, 'repo-x', files);
-
-    expect(scheduleInstantGraphRefreshMock).toHaveBeenCalledTimes(1);
-    expect(scheduleInstantGraphRefreshMock).toHaveBeenCalledWith('repo-x');
-  });
-
-  it('ingestFilesBatch (local): does not schedule a refresh when the offscreen op fails', async () => {
-    repoIngestLocalBatchMock.mockResolvedValue({ ok: false, error: 'store failed' });
-
-    await ingestFilesBatch(settings, 'repo-x', [textFile('a.txt', 'alpha')]);
-
-    expect(scheduleInstantGraphRefreshMock).not.toHaveBeenCalled();
-  });
-
-  it('ingestFilesBatch (external): schedules a refresh on success, not on embed failure', async () => {
-    embedChunksMock.mockResolvedValue([[1]]);
-    repoAddBatchMock.mockImplementation((_repo: string, docs: Array<{ chunks: string[] }>) => Promise.resolve(okBatchResult(docs)));
-    await ingestFilesBatch(externalSettings, 'repo-x', [textFile('a.txt', 'alpha')]);
-    expect(scheduleInstantGraphRefreshMock).toHaveBeenCalledWith('repo-x');
-
-    scheduleInstantGraphRefreshMock.mockClear();
-    embedChunksMock.mockRejectedValue(new Error('embedder unavailable'));
-    await ingestFilesBatch(externalSettings, 'repo-x', [textFile('b.txt', 'beta')]);
-    expect(scheduleInstantGraphRefreshMock).not.toHaveBeenCalled();
-    expect(repoAddBatchMock).toHaveBeenCalledTimes(1); // only from the first (successful) call above
-  });
-
-  it('storeText also schedules a refresh on success, and not on failure', async () => {
-    repoIngestLocalBatchMock.mockResolvedValueOnce({ ok: true, result: [{ ok: true, docId: 'd1', chunkCount: 1 }] });
-    const ok = await storeText(settings, 'repo-y', 'doc', 'file:///doc', 'some text content');
-    expect(ok.ok).toBe(true);
-    expect(scheduleInstantGraphRefreshMock).toHaveBeenCalledWith('repo-y');
-
-    scheduleInstantGraphRefreshMock.mockClear();
-    repoIngestLocalBatchMock.mockResolvedValueOnce({ ok: false, error: 'store failed' });
-    const failed = await storeText(settings, 'repo-y', 'doc2', 'file:///doc2', 'more text content');
-    expect(failed.ok).toBe(false);
-    expect(scheduleInstantGraphRefreshMock).not.toHaveBeenCalled();
   });
 });

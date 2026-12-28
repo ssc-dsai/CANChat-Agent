@@ -24,7 +24,7 @@ import { saveFile } from './download';
 import { useT, type Translator } from './i18n';
 import { Markdown } from './Markdown';
 import { CitationView } from './CitationView';
-import { IconCamera, IconFullPage, IconMic, IconStop } from './icons';
+import { IconCamera, IconChatSpark, IconFullPage, IconMic, IconStop } from './icons';
 
 
 /** Scale a data-URL image down to maxWidth, re-encoding as JPEG. */
@@ -658,6 +658,7 @@ export const ChatPanel = memo(function ChatPanel({
       <div class="chat-messages" ref={listRef}>
         {messages.length === 0 && (
           <div class="chat-empty">
+            <span class="chat-empty-mark"><IconChatSpark /></span>
             <p>{tr('chat.empty')}</p>
             <p class="chat-empty-hint">{tr('chat.emptyHint')}</p>
             <div class="chat-suggestions" aria-label={tr('chat.suggest.label')}>

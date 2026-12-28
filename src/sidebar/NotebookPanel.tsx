@@ -111,11 +111,8 @@ export function NotebookPanel({ repo, onAsk }: { repo: string; onAsk?: (repo: st
                     fontWeight: 600,
                     padding: '2px 8px',
                     borderRadius: '10px',
-                    // Filled accent pill with background-colored text, so it stays
-                    // legible (--accent-dim is a *darker* accent shade, not a light
-                    // tint — accent-on-dim washes out).
-                    background: 'var(--accent)',
-                    color: 'var(--bg)',
+                    background: 'var(--chip-blue-bg)',
+                    color: 'var(--chip-blue-fg)',
                   }}
                 >
                   {topic}

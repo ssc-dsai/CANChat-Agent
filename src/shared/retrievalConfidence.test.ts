@@ -14,7 +14,7 @@ describe('assessRetrievalConfidence', () => {
     expect(result.lexicalCoverage).toBeGreaterThanOrEqual(0.6);
   });
 
-  it('requires expansion for weak lexical evidence without graph support', () => {
+  it('requires expansion for weak lexical evidence', () => {
     expect(assessRetrievalConfidence('vacation entitlement service', [hit('Unrelated collective agreement text.')]).level).toBe('weak');
   });
 

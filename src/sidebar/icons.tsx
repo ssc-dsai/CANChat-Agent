@@ -42,3 +42,11 @@ export const IconStop = () => (
     <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
   </svg>
 );
+
+/** Speech bubble with a spark, shown above the empty chat. */
+export const IconChatSpark = () => (
+  <svg {...svgProps} width={26} height={26} stroke-width={1.75}>
+    <path d="M20 12.5V15a3 3 0 0 1-3 3h-6l-4.5 3v-3A3 3 0 0 1 4 15V8a3 3 0 0 1 3-3h5" />
+    <path d="M18 2.5 19.2 6 22.5 7.2 19.2 8.4 18 11.8 16.8 8.4 13.5 7.2 16.8 6Z" />
+  </svg>
+);

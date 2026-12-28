@@ -26,7 +26,6 @@ describe('pickAllowedRemoteConfigFields', () => {
       maxTokens: 4096,
       repoSearchK: 8,
       hybridSearch: true,
-      graphAssistedSearch: false,
       maxSteps: 20,
       model: 'gpt-x',
       retryOnRateLimit: false,

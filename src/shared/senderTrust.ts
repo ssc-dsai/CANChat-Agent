@@ -59,15 +59,6 @@ export function isExtensionBackgroundSender(sender: SenderLike | undefined | nul
   return classifySender(sender, ext) === 'extension_page' && !sender?.tab;
 }
 
-/**
- * The only runtime message types our content scripts send
- * (src/content/interactionRecorder.ts): recorded steps, and a query for
- * whether the sender's own site is being recorded. Every other type — vault ops, repo /
- * knowledge-base export/import/delete, settings,
- * projects, memory — is restricted to extension pages.
- */
-export const CONTENT_SCRIPT_MESSAGE_TYPES: ReadonlySet<string> = new Set(['learn_record_event', 'learn_get_state']);
-
 /** Long-lived port names, each accepted only from extension pages. */
 export const EXTENSION_PAGE_PORT_NAMES: ReadonlySet<string> = new Set(['sidebar']);
 
@@ -79,8 +70,10 @@ export function authorizeRuntimeMessage(
   ext: ExtensionIdentity,
 ): Authorization {
   const kind = classifySender(sender, ext);
+  // Our content scripts never send runtime messages, so every type — vault
+  // ops, knowledge-base export/import/delete, settings, projects, memory — is
+  // restricted to extension pages.
   if (kind === 'extension_page') return { ok: true, kind };
-  if (kind === 'content_script' && CONTENT_SCRIPT_MESSAGE_TYPES.has(type)) return { ok: true, kind };
   return {
     ok: false,
     kind,
@@ -93,18 +86,4 @@ export function authorizeRuntimeMessage(
 
 export function authorizePort(name: string, sender: SenderLike | undefined | null, ext: ExtensionIdentity): boolean {
   return EXTENSION_PAGE_PORT_NAMES.has(name) && classifySender(sender, ext) === 'extension_page';
-}
-
-/**
- * A content script's self-reported page host must match the frame Chrome says
- * sent the message, so a script on one site cannot inject learn-mode steps for
- * another site.
- */
-export function senderHostMatches(sender: SenderLike | undefined | null, host: string): boolean {
-  if (!sender?.url || !host) return false;
-  try {
-    return new URL(sender.url).hostname.toLowerCase() === host.toLowerCase();
-  } catch {
-    return false;
-  }
 }

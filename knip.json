@@ -8,8 +8,6 @@
     "src/microphone/microphone.ts",
     "src/content/contentScript.ts",
     "src/content/webmcpBridge.ts",
-    "src/content/pointerTracker.ts",
-    "src/content/interactionRecorder.ts",
     "src/**/*.test.ts",
     "tests/e2e/**/*.ts"
   ],

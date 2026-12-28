@@ -6,7 +6,7 @@
 //     (complete()/embed() from ./llmProvider — both chrome.*-free, so they run
 //     directly under Node exactly like the retrieval-quality benchmark does).
 //   - internal: pure, on-device processing (chunking, sentence-splitting,
-//     keyword indexing, vector scoring, hybrid fusion, graph ranking) timed
+//     keyword indexing, vector scoring, hybrid fusion) timed
 //     with performance.now() against a synthetic corpus, no network involved.
 // Driven by scripts/latency-benchmark.ts via Vite's ssrLoadModule, the same
 // pattern scripts/retrieval-benchmark.ts already uses for
@@ -18,14 +18,12 @@
 // =============================================================================
 
 import type { Settings } from '../shared/types';
-import type { DocGraph } from '../shared/docGraph';
 import { complete, embed } from './llmProvider';
 import { chunkText } from '../shared/repoChunk';
 import { citableSentences } from '../shared/sentenceSplit';
 import { buildKeywordIndex, bm25RankIndexed } from '../shared/keywordSearch';
 import { normalizeVector, quantizeVector, scoreVectors, type ChunkInput } from '../shared/vectorSearch';
 import { hybridSearch } from '../shared/hybridSearch';
-import { rankGraphEvidence } from '../shared/graphRetrieval';
 
 export interface LatencyStats {
   n: number;
@@ -130,7 +128,6 @@ export interface InternalCorpusResult {
   bm25QueryMs: LatencyStats;
   vectorScoreMs: LatencyStats;
   hybridSearchMs: LatencyStats;
-  graphRankMs: LatencyStats;
 }
 
 /** Time each pure processing stage against a synthetic corpus of `chunkCount`
@@ -175,27 +172,5 @@ export async function measureInternal(chunkCount: number, dim = 384, rounds = 5)
     await timeMany(rounds, () => hybridSearch({ ...base, queryVector, query, k: 20, keywordIndex })),
   );
 
-  const firstSentenceId = chunks[0]?.sentences?.[0]?.id ?? 'bench-doc:c0:s0#000000';
-  const graph: DocGraph = {
-    version: 1,
-    corpusRevision: 1,
-    processedDocIds: ['bench-doc'],
-    updatedAt: new Date().toISOString(),
-    nodes: [
-      {
-        id: 'n0',
-        type: 'topic',
-        label: 'revenue',
-        aliases: [],
-        summary: 'Revenue trends across business units.',
-        evidenceSentenceIds: [firstSentenceId],
-        docIds: ['bench-doc'],
-      },
-    ],
-    edges: [],
-    communities: [],
-  };
-  const graphRankMs = stats(await timeMany(rounds, () => rankGraphEvidence(graph, 'revenue trends', chunks)));
-
-  return { chunkCount, chunkTextMs, sentenceSplitMs, keywordIndexMs, bm25QueryMs, vectorScoreMs, hybridSearchMs, graphRankMs };
+  return { chunkCount, chunkTextMs, sentenceSplitMs, keywordIndexMs, bm25QueryMs, vectorScoreMs, hybridSearchMs };
 }

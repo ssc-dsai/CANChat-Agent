@@ -116,13 +116,13 @@ export const STYLE = `
   .wrap { max-width: 820px; margin: 0 auto; }
   .doc-head { margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid #d8dbe0; }
   .doc-head h1 { font-size: 18px; margin: 0 0 4px; }
-  .doc-head .meta { color: #6b7280; font-size: 13px; }
+  .doc-head .meta { color: #4d5a67; font-size: 13px; }
   .msg { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
-  .msg-user { background: #eef3ff; border-color: #d4e0fb; }
+  .msg-user { background: #e4eff9; border-color: #c3d9ec; }
   .msg-notice { background: #fafafa; color: #555; font-size: 14px; }
   .msg-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-  .msg-role { font-weight: 600; font-size: 12px; letter-spacing: .03em; text-transform: uppercase; color: #6b7280; }
-  .msg-time { color: #9aa1ab; font-size: 12px; }
+  .msg-role { font-weight: 600; font-size: 12px; letter-spacing: .03em; text-transform: uppercase; color: #4d5a67; }
+  .msg-time { color: #4d5a67; font-size: 12px; }
   .plain { white-space: normal; }
   .md p { margin: 0 0 .6em; }
   .md p:last-child { margin-bottom: 0; }
@@ -130,17 +130,17 @@ export const STYLE = `
   .md pre { background: #1f2430; color: #e6e9ef; padding: 10px 12px; border-radius: 8px; overflow: auto; }
   .md code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
   .md :not(pre) > code { background: #eef0f3; padding: .1em .35em; border-radius: 4px; }
-  .md a { color: #2563eb; }
+  .md a { color: #1b5a92; }
   .md ul, .md ol { padding-left: 1.4em; margin: .4em 0; }
   .md table { border-collapse: collapse; margin: .5em 0; }
   .md th, .md td { border: 1px solid #d8dbe0; padding: 4px 8px; text-align: left; }
   .citations { margin-top: 8px; padding-top: 8px; border-top: 1px solid #eceef1; font-size: 13px; color: #555; }
   .citation-chip { display: inline-block; min-width: 14px; padding: 0 4px; margin: 0 1px; border-radius: 7px;
-    background: #dbe4ff; color: #2563eb; font-size: 10px; font-weight: 700; vertical-align: super; }
+    background: #e4eff9; color: #1b5a92; font-size: 10px; font-weight: 700; vertical-align: super; }
   .export-citations { margin: 10px 0 0; padding-left: 0; list-style: none; font-size: 13px; color: #555;
     border-top: 1px solid #eceef1; padding-top: 8px; }
   .export-citations li { margin: 4px 0; }
-  .export-citations .cite-n { display: inline-block; min-width: 16px; font-weight: 700; color: #2563eb; }
+  .export-citations .cite-n { display: inline-block; min-width: 16px; font-weight: 700; color: #1b5a92; }
   .msg-images { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
   .msg-image { max-width: 100%; max-height: 360px; border: 1px solid #d8dbe0; border-radius: 8px; }
   .export-table { border-collapse: collapse; margin: 8px 0; width: 100%; }

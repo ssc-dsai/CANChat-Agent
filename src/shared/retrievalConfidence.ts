@@ -10,17 +10,12 @@ export interface RetrievalConfidence {
   level: 'strong' | 'weak' | 'empty';
   lexicalCoverage: number;
   distinctDocuments: number;
-  graphSupported: boolean;
 }
 
 /** Conservative, deterministic gate for deciding whether costly LLM expansion is useful. */
-export function assessRetrievalConfidence(
-  query: string,
-  hits: SearchHit[],
-  graphCandidateCount = 0,
-): RetrievalConfidence {
+export function assessRetrievalConfidence(query: string, hits: SearchHit[]): RetrievalConfidence {
   if (hits.length === 0) {
-    return { level: 'empty', lexicalCoverage: 0, distinctDocuments: 0, graphSupported: false };
+    return { level: 'empty', lexicalCoverage: 0, distinctDocuments: 0 };
   }
   const terms = [...new Set(tokenize(query).filter((term) => term.length > 2 && !QUERY_STOPWORDS.has(term)))];
   let lexicalCoverage = 0;
@@ -32,12 +27,9 @@ export function assessRetrievalConfidence(
     }
   }
   const distinctDocuments = new Set(hits.slice(0, 6).map((hit) => hit.url || hit.name)).size;
-  const graphSupported = graphCandidateCount > 0;
-  const strong = lexicalCoverage >= 0.6 || (graphSupported && lexicalCoverage >= 0.3);
   return {
-    level: strong ? 'strong' : 'weak',
+    level: lexicalCoverage >= 0.6 ? 'strong' : 'weak',
     lexicalCoverage,
     distinctDocuments,
-    graphSupported,
   };
 }

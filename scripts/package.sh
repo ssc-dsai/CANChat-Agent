@@ -110,7 +110,7 @@ else
     fi
     if [[ $BUILD_OK -eq 0 ]]; then
       echo "Attempting vite builds directly (skipping wasm-pack)..."
-      if npx vite build 2>&1 && npx vite build --config vite.content.config.ts 2>&1 && npx vite build --config vite.webmcp.config.ts 2>&1 && npx vite build --config vite.pointer.config.ts 2>&1 && npx vite build --config vite.learn.config.ts 2>&1; then
+      if npx vite build 2>&1 && npx vite build --config vite.content.config.ts 2>&1 && npx vite build --config vite.webmcp.config.ts 2>&1; then
         echo "Vite builds succeeded without wasm-pack (using existing src/offscreen/vectorSimdPkg)" >&2
         BUILD_OK=1
       fi
@@ -190,7 +190,7 @@ else
 fi
 
 # 3) Required entries
-for req in "manifest.json" "serviceWorker.js" "sidebar.html" "offscreen.html" "contentScript.js" "webmcpBridge.js" "pointerTracker.js" "interactionRecorder.js" "icons/icon128.png"; do
+for req in "manifest.json" "serviceWorker.js" "sidebar.html" "offscreen.html" "contentScript.js" "webmcpBridge.js" "icons/icon128.png"; do
   if zip_list | grep -Fqx "$req"; then ok "present: $req"; else fail "missing required entry: $req"; fi
 done
 # Litert/models assets (wildcards)
