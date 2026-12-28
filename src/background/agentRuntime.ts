@@ -105,10 +105,7 @@ import { complete, embedChunks, embedderId, LlmError, LLM_TIMEOUT_MS, messagesCo
 import { extractJsonObject, runScopedSubtask, type ScopedSubtaskInput } from './scopedSubtask';
 import { deriveStepBudget, findSimilarLesson, parseLesson, parseReflectionVerdict, parseSummaryArray, relevantLessons, repairToolPairing } from './loopHelpers';
 import { withTrailingState } from './workingState';
-import { graphGet as repoGraphGet, repoDeleteDoc, repoDocs, repoList, repoSearch } from './offscreenClient';
-import { selectSubgraph, renderSubgraphForModel, type DocGraph } from '../shared/docGraph';
-import { rankCommunities, renderCommunitiesForModel } from '../shared/graphCommunities';
-import { resolveSentenceCitations } from './sentenceResolve';
+import { repoDeleteDoc, repoDocs, repoList, repoSearch } from './offscreenClient';
 import type { SearchHit } from '../shared/vectorSearch';
 import { assessRetrievalConfidence } from '../shared/retrievalConfidence';
 import { citationIdsInReference, citationTokenRe } from '../shared/citations';
@@ -360,9 +357,7 @@ Working method:
 - Never open_url/navigate to a URL ending in .docx/.pptx/.xlsx/.pdf — the browser downloads the file and you get nothing useful. Pass that URL to read_office_document (Office) or read_pdf (PDF) instead.
 - To work with a video (YouTube or any captioned video on the page) — summarize it, answer about it, find a moment — call get_video_transcript; it reads the page's existing captions instantly. Do not try to watch or listen to the video. If it reports no captions, say so.
 - Some web pages expose their own in-page tools via WebMCP (navigator.modelContext). On the active tab, call list_webmcp_tools to discover them; when one matches the task, prefer call_webmcp_tool over hand-driving the page UI.
-- Local repositories: the user can save pages into named on-device repositories (OPFS). Use add_to_repo to capture the current page or this conversation's tab group into a repo, and search_repo to retrieve relevant passages from a repo and answer from them. search_repo automatically fuses semantic, keyword, and fresh knowledge-graph evidence when available; prefer it for ordinary questions about saved pages. list_repos shows what exists.
-- For explicit graph-topology questions about how named entities connect, call search_graph; it returns a one-hop entity/relationship view with [[sentence-id]] evidence. Ordinary cross-document retrieval should start with search_repo because graph evidence is already fused there automatically.
-- For broad, corpus-level questions about a repository — "what are the main themes", "summarize this whole collection", "how does it all fit together" — call global_search on that repo: it returns up to five query-ranked graph communities with [[sentence-id]] evidence to synthesize across. Use search_repo/search_graph for specific facts; use global_search for the big picture.
+- Local repositories: the user can save pages into named on-device repositories (OPFS). Use add_to_repo to capture the current page or this conversation's tab group into a repo, and search_repo to retrieve relevant passages from a repo and answer from them. search_repo fuses semantic and keyword matches. list_repos shows what exists.
 - Repository and webpage read tools return sentences prefixed with [[sentence-id]] tokens. When a statement is supported by a retrieved sentence, cite it inline by copying that token verbatim immediately after the statement (e.g. "Model selection is done at the application level [[doc-73:c42:s4#8f31ca]]."). Cite only ids supplied by tools in the current task — never invent, guess, or reuse an earlier id; unresolved ids are removed automatically. search_web/open_url navigation metadata is not evidence: read a destination with get_tab_content before citing it. Inline citations are in addition to the Source tabs list, not a replacement.
 - The user can reference a repository (typing #) or a bookmarked page (typing @) in their message; when they do, an explicit instruction is attached — act on it directly: search_repo that exact repository, or open and read that exact URL rather than web-searching for it.
 - Endpoint-first Microsoft 365 rule: for Outlook mail, Outlook calendar, Teams meeting, SharePoint, and OneDrive retrieval, ALWAYS use the dedicated endpoint-backed tools before browser/page automation. Do not use search_web, open_url, get_tab_content, Outlook/Office web UI playbooks, or DOM automation for these data sources unless the endpoint tool returns an explicit endpoint/auth error. Mail, calendar, and draft creation are backed by Microsoft Graph (OAuth) and need a one-time Connect in Settings → Knowledge bases → Mailbox; SharePoint/OneDrive files remain a direct cookie-session call needing no separate connect step.
@@ -2951,7 +2946,7 @@ export class AgentRuntime {
     }
     if (
       this.sourcePolicy.mode === 'repo_only' &&
-      (name === 'search_repo' || name === 'search_graph' || name === 'global_search') &&
+      name === 'search_repo' &&
       !sourceRepositoryAllowed(this.sourcePolicy, String(args.repo ?? ''))
     ) {
       return `Error: repository-only mode permits only: ${this.sourcePolicy.repos.join(', ')}.`;
@@ -3422,7 +3417,6 @@ export class AgentRuntime {
           finalK,
           embedderId(settings),
           settings.hybridSearch !== false,
-          settings.graphAssistedSearch !== false,
         ]);
         const cached = this.repoSearchCache.get(cacheKey);
         if (cached) return cached;
@@ -3450,7 +3444,6 @@ export class AgentRuntime {
             queryVectors: queryVec,
             queries,
             hybrid: settings.hybridSearch !== false,
-            graphAssist: settings.graphAssistedSearch !== false,
             signal,
           });
           retrievalMs += Date.now() - before;
@@ -3459,16 +3452,9 @@ export class AgentRuntime {
         let res = await search();
         if (signal?.aborted) throw signal.reason;
         if (!res.ok) return `Error: ${res.error}`;
-        let result = res.result as {
-          results?: SearchHit[];
-          diagnostics?: {
-            graphStatus: string;
-            graphRankingCount: number;
-            graphCandidateCount: number;
-          };
-        } | undefined;
+        let result = res.result as { results?: SearchHit[] } | undefined;
         let hits = Array.isArray(result?.results) ? result.results : [];
-        const initialConfidence = assessRetrievalConfidence(query, hits, result?.diagnostics?.graphCandidateCount ?? 0);
+        const initialConfidence = assessRetrievalConfidence(query, hits);
         let expanded = false;
         if (initialConfidence.level !== 'strong') {
           const beforeExpansion = Date.now();
@@ -3491,7 +3477,7 @@ export class AgentRuntime {
             }
           }
         }
-        const confidence = assessRetrievalConfidence(query, hits, result?.diagnostics?.graphCandidateCount ?? 0);
+        const confidence = assessRetrievalConfidence(query, hits);
         this.repoEvidenceStatus = confidence.level;
         let reranked = hits.slice(0, finalK);
         if (confidence.level !== 'strong' && hits.length > finalK) {
@@ -3515,7 +3501,6 @@ export class AgentRuntime {
           results,
           queries,
           candidateCount: hits.length,
-          retrieval: result?.diagnostics,
           confidence,
           strategy: {
             expanded,
@@ -3533,37 +3518,6 @@ export class AgentRuntime {
           '\n\nThe user approved external web supplementation for this turn. You may now use external-source tools, but clearly separate web findings from repository evidence and retain repository citations.';
         if (this.conversation.length > 0) this.conversation[0] = { role: 'system', content: this.systemBase };
         return 'The user approved web supplementation. External source tools are now available; clearly separate repository evidence from web findings.';
-      }
-      case 'search_graph': {
-        const repo = String(args.repo);
-        const query = String(args.query);
-        const gRes = await repoGraphGet(repo);
-        const graph = gRes.ok ? (gRes.result as DocGraph | null) : null;
-        if (!graph || graph.nodes.length === 0) {
-          return `No knowledge graph has been built for "${repo}" yet. Build it from the Knowledge page, or use search_repo instead.`;
-        }
-        const sub = selectSubgraph(graph, query, Number(args.k) || 8);
-        if (sub.nodes.length === 0) return 'No entities in the graph matched that query. Try search_repo for passage-level retrieval.';
-        // Resolve the subgraph's evidence sentence ids to citations so the model's
-        // [[id]] citations validate through the same path as search_repo answers.
-        const evidence = new Set<string>();
-        for (const n of sub.nodes) for (const id of n.evidenceSentenceIds) evidence.add(id);
-        for (const e of sub.edges) for (const id of e.evidenceSentenceIds) evidence.add(id);
-        await this.registerGraphCitations(repo, evidence);
-        return renderSubgraphForModel(sub);
-      }
-      case 'global_search': {
-        const repo = String(args.repo);
-        const gRes = await repoGraphGet(repo);
-        const graph = gRes.ok ? (gRes.result as DocGraph | null) : null;
-        const communities = graph ? rankCommunities(graph, String(args.query ?? ''), 5) : [];
-        if (communities.length === 0) {
-          return `No themes have been built for "${repo}" yet. Build or refresh its knowledge graph from the Knowledge page (themes are computed after extraction), or use search_graph / search_repo.`;
-        }
-        const evidence = new Set<string>();
-        for (const c of communities) for (const id of c.evidenceSentenceIds) evidence.add(id);
-        await this.registerGraphCitations(repo, evidence);
-        return renderCommunitiesForModel(communities);
       }
       case 'list_repos': {
         const res = await repoList();
@@ -3880,8 +3834,6 @@ export class AgentRuntime {
       }
       case 'get_element_map':
         return JSON.stringify((await browser.getElementMap(tabId)).slice(0, 120));
-      case 'query_pointer_target':
-        return browser.queryPointerTarget(tabId);
       case 'read_app_content':
       {
         const raw = await browser.readAppContent(tabId);
@@ -4226,19 +4178,6 @@ export class AgentRuntime {
       lines.push(`[[${s.id}]] ${sentenceText}`);
     }
     return lines.join('\n');
-  }
-
-  /**
-   * Resolve a set of graph-evidence sentence ids to Citations and add them to the
-   * per-turn registry, so a search_graph answer's `[[id]]` citations validate and
-   * resolve exactly like search_repo ones. Ids are grouped by their doc-id prefix
-   * and looked up in that document's chunks (offsets → sentence text) — no fuzzy
-   * matching, no re-embedding.
-   */
-  private async registerGraphCitations(repo: string, ids: Set<string>): Promise<void> {
-    for (const c of await resolveSentenceCitations(repo, [...ids])) {
-      if (!this.citationRegistry.has(c.sentenceId)) this.citationRegistry.set(c.sentenceId, c);
-    }
   }
 
   /**

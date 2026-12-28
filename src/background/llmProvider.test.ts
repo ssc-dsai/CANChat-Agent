@@ -457,68 +457,6 @@ describe('resolveModelForRole', () => {
     expect(resolved.maxTokens).toBe(500);
   });
 
-  it('resolves graphWindowChars the same way as maxTokens/temperature: profile overrides, falls back to main settings, absent stays absent', () => {
-    const profileOverride: ModelProfile = { ...localProfile, graphWindowChars: 3000 };
-    const withProfileOverride: Settings = {
-      ...base,
-      modelProfiles: [profileOverride],
-      roleProfiles: { knowledgeGraph: 'p1' },
-    };
-    expect(resolveModelForRole(withProfileOverride, 'knowledgeGraph').graphWindowChars).toBe(3000);
-
-    const withMainFallback: Settings = {
-      ...base,
-      graphWindowChars: 4000,
-      modelProfiles: [localProfile], // no graphWindowChars of its own
-      roleProfiles: { knowledgeGraph: 'p1' },
-    };
-    expect(resolveModelForRole(withMainFallback, 'knowledgeGraph').graphWindowChars).toBe(4000);
-
-    const withNeither: Settings = { ...base, modelProfiles: [localProfile], roleProfiles: { knowledgeGraph: 'p1' } };
-    expect(resolveModelForRole(withNeither, 'knowledgeGraph').graphWindowChars).toBeUndefined();
-  });
-
-  it('resolves graphGleaningEnabled the same profile-overrides-main-falls-back way', () => {
-    const profileOverride: ModelProfile = { ...localProfile, graphGleaningEnabled: false };
-    const withProfileOverride: Settings = {
-      ...base,
-      modelProfiles: [profileOverride],
-      roleProfiles: { knowledgeGraph: 'p1' },
-    };
-    expect(resolveModelForRole(withProfileOverride, 'knowledgeGraph').graphGleaningEnabled).toBe(false);
-
-    const withMainFallback: Settings = {
-      ...base,
-      graphGleaningEnabled: false,
-      modelProfiles: [localProfile], // no graphGleaningEnabled of its own
-      roleProfiles: { knowledgeGraph: 'p1' },
-    };
-    expect(resolveModelForRole(withMainFallback, 'knowledgeGraph').graphGleaningEnabled).toBe(false);
-
-    const withNeither: Settings = { ...base, modelProfiles: [localProfile], roleProfiles: { knowledgeGraph: 'p1' } };
-    expect(resolveModelForRole(withNeither, 'knowledgeGraph').graphGleaningEnabled).toBeUndefined();
-  });
-
-  it('resolves graphExtractionStrategy/graphContextBefore/graphContextAfter the same profile-overrides-main-falls-back way', () => {
-    const profileOverride: ModelProfile = {
-      ...localProfile,
-      graphExtractionStrategy: 'sentence',
-      graphContextBefore: 2,
-      graphContextAfter: 0,
-    };
-    const settings: Settings = { ...base, modelProfiles: [profileOverride], roleProfiles: { knowledgeGraph: 'p1' } };
-    const resolved = resolveModelForRole(settings, 'knowledgeGraph');
-    expect(resolved.graphExtractionStrategy).toBe('sentence');
-    expect(resolved.graphContextBefore).toBe(2);
-    expect(resolved.graphContextAfter).toBe(0);
-
-    const withNeither: Settings = { ...base, modelProfiles: [localProfile], roleProfiles: { knowledgeGraph: 'p1' } };
-    const resolvedNeither = resolveModelForRole(withNeither, 'knowledgeGraph');
-    expect(resolvedNeither.graphExtractionStrategy).toBeUndefined();
-    expect(resolvedNeither.graphContextBefore).toBeUndefined();
-    expect(resolvedNeither.graphContextAfter).toBeUndefined();
-  });
-
   it('restrictBackgroundToLocal skips a cloud-tagged profile, falling back to main', () => {
     const settings: Settings = {
       ...base,
@@ -555,42 +493,6 @@ describe('resolveModelForRole', () => {
     expect(resolveModelForRole(settings, 'reflection').model).toBe(cloudProfile.model);
   });
 
-  it('uses an explicitly assigned Knowledge Graph profile', () => {
-    const settings: Settings = {
-      ...base,
-      modelProfiles: [localProfile, cloudProfile],
-      roleProfiles: { utility: 'p1', knowledgeGraph: 'p2' },
-    };
-    expect(resolveModelForRole(settings, 'knowledgeGraph').model).toBe(cloudProfile.model);
-  });
-
-  it('inherits Utility when Knowledge Graph is unassigned', () => {
-    const settings: Settings = { ...base, modelProfiles: [localProfile], roleProfiles: { utility: 'p1' } };
-    expect(resolveModelForRole(settings, 'knowledgeGraph').model).toBe(localProfile.model);
-  });
-
-  it('falls back to main when neither Knowledge Graph nor Utility is assigned', () => {
-    expect(resolveModelForRole(base, 'knowledgeGraph')).toBe(base);
-  });
-
-  it('does not silently inherit Utility when an explicit Knowledge Graph mapping is invalid', () => {
-    const settings: Settings = {
-      ...base,
-      modelProfiles: [localProfile],
-      roleProfiles: { utility: 'p1', knowledgeGraph: 'missing' },
-    };
-    expect(resolveModelForRole(settings, 'knowledgeGraph')).toBe(settings);
-  });
-
-  it('does not silently inherit Utility when an explicit Knowledge Graph profile is privacy-gated', () => {
-    const settings: Settings = {
-      ...base,
-      restrictBackgroundToLocal: true,
-      modelProfiles: [localProfile, cloudProfile],
-      roleProfiles: { utility: 'p1', knowledgeGraph: 'p2' },
-    };
-    expect(resolveModelForRole(settings, 'knowledgeGraph')).toBe(settings);
-  });
 });
 
 describe('messagesContainImage', () => {

@@ -19,8 +19,6 @@ import type {
   ExtractOfficeResponse,
   ExtractPdfRequest,
   ExtractPdfResponse,
-  NerLocalRequest,
-  NerLocalResponse,
   RepoRequest,
   RepoResponse,
 } from '../shared/messages';
@@ -34,20 +32,12 @@ import {
   repoExportOne,
   repoImportAll,
   repoImportOne,
-  repoDocChunks,
-  repoDocVectors,
-  repoGraphGet,
-  repoGraphGetRaw,
-  repoGraphSnapshot,
-  repoGraphSet,
   repoIngestLocalBatch,
   repoList,
   repoNotebookGet,
   repoNotebookSample,
   repoNotebookSet,
   repoSearch,
-  repoStudioGet,
-  repoStudioSet,
 } from './repoStore';
 import { initVectorSimd, simdDotBatch } from './vectorSimd';
 import { setSimdBackend } from '../shared/vectorSearch';
@@ -207,7 +197,6 @@ async function handleRepo(req: RepoRequest): Promise<RepoResponse> {
             queryVectors: req.queryVectors,
             queries: req.queries,
             hybrid: req.hybrid,
-            graphAssist: req.graphAssist,
           }),
         };
       case 'list':
@@ -234,24 +223,6 @@ async function handleRepo(req: RepoRequest): Promise<RepoResponse> {
         return { ok: true };
       case 'notebookSample':
         return { ok: true, result: await repoNotebookSample(req.repo, req.maxChunks) };
-      case 'graphSnapshot':
-        return { ok: true, result: await repoGraphSnapshot(req.repo) };
-      case 'graphGet':
-        return { ok: true, result: await repoGraphGet(req.repo) };
-      case 'graphGetRaw':
-        return { ok: true, result: await repoGraphGetRaw(req.repo) };
-      case 'graphSet':
-        await repoGraphSet(req.repo, req.graph, req.expectedRevision);
-        return { ok: true };
-      case 'docChunks':
-        return { ok: true, result: await repoDocChunks(req.repo, req.docId) };
-      case 'docVectors':
-        return { ok: true, result: await repoDocVectors(req.repo, req.docId) };
-      case 'studioGet':
-        return { ok: true, result: await repoStudioGet(req.repo) };
-      case 'studioSet':
-        await repoStudioSet(req.repo, req.doc, req.expectedRevision);
-        return { ok: true };
     }
   } catch (e) {
     return { ok: false, error: String(e) };
@@ -277,23 +248,6 @@ chrome.runtime.onMessage.addListener((message: EmbedLocalRequest, sender, sendRe
       sendResponse({ ok: true, vectors, model } satisfies EmbedLocalResponse);
     } catch (e) {
       sendResponse({ ok: false, error: String(e) } satisfies EmbedLocalResponse);
-    }
-  })();
-  return true; // async response
-});
-
-// On-device named entity recognition (transformers.js), for the graph
-// builder's fast tier. Same dynamic-import pattern as embed_local above.
-chrome.runtime.onMessage.addListener((message: NerLocalRequest, sender, sendResponse) => {
-  if (!fromExtensionBackground(sender)) return undefined;
-  if (message?.target !== 'offscreen' || message.type !== 'ner_local') return undefined;
-  (async () => {
-    try {
-      const { extractEntitiesLocal, DEFAULT_LOCAL_MODEL } = await import('./localNer');
-      const { spans, model } = await extractEntitiesLocal(message.texts, message.model || DEFAULT_LOCAL_MODEL);
-      sendResponse({ ok: true, spans, model } satisfies NerLocalResponse);
-    } catch (e) {
-      sendResponse({ ok: false, error: String(e) } satisfies NerLocalResponse);
     }
   })();
   return true; // async response

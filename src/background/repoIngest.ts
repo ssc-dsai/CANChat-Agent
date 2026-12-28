@@ -15,7 +15,6 @@ import { DEFAULT_LOCAL_EMBED_MODEL, type Settings } from '../shared/types';
 import { resolveOfficeUrl, resolvePdfUrl } from '../shared/url';
 import * as browser from './browserToolAdapter';
 import { captureFullPage } from './fullPageCapture';
-import { scheduleInstantGraphRefresh } from './graphExtract';
 import { complete, embedChunks, embedderId, resolveModelForRole, type ContentPart } from './llmProvider';
 import { extractOffice, extractPdf, repoAdd, repoAddBatch, repoIngestLocalBatch } from './offscreenClient';
 
@@ -128,7 +127,6 @@ export async function storeText(
     if (!res.ok || !outcome?.ok) {
       return { ok: false, error: (!res.ok ? res.error : outcome && !outcome.ok ? outcome.error : undefined) ?? 'Batch store failed.' };
     }
-    scheduleInstantGraphRefresh(repo); // fire-and-forget: free topic graph ready before the user asks for it
     return { ok: true, chunks: chunks.length };
   }
 
@@ -144,7 +142,6 @@ export async function storeText(
     docExtra: opts.docExtra,
   });
   if (!res.ok) return { ok: false, error: res.error };
-  scheduleInstantGraphRefresh(repo); // fire-and-forget: free topic graph ready before the user asks for it
   return { ok: true, chunks: chunks.length };
 }
 
@@ -291,7 +288,6 @@ export async function ingestFilesBatch(
       { model, kind: repoKind },
     );
     applyBatchOutcomes(results, prepared, res);
-    if (res.ok) scheduleInstantGraphRefresh(repo); // fire-and-forget, once per batch (not per file)
     return results;
   }
 
@@ -317,7 +313,6 @@ export async function ingestFilesBatch(
     { embedModel: embedderId(settings), kind: repoKind },
   );
   applyBatchOutcomes(results, batchEntries, res);
-  if (res.ok) scheduleInstantGraphRefresh(repo); // fire-and-forget, once per batch (not per file)
 
   return results;
 }

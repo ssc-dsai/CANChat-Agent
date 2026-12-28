@@ -55,13 +55,6 @@ export function quantizeVector(v: number[], scale: number[]): Int8Array {
   return out;
 }
 
-/** Inverse of `quantizeVector`: reconstruct an approximate float vector from a stored int8 row, so an already-computed embedding can be reused (e.g. as a similarity-search query) without re-embedding. */
-export function dequantizeVector(v: Int8Array | ArrayLike<number>, scale: number[]): number[] {
-  const out = new Array(v.length);
-  for (let d = 0; d < v.length; d++) out[d] = (v[d] / QUANT) * (scale[d] || 1);
-  return out;
-}
-
 export interface SearchParams {
   dim: number;
   perDimScale: number[];
@@ -80,8 +73,8 @@ export interface SearchParams {
    * scripts/convert-litert-embed-model/convert.py), so the raw output is
    * already unit-norm before it ever reaches this file. Defaults to `false`
    * (safe): external-provider vectors aren't guaranteed normalized, and
-   * neither is any vector reconstructed via arithmetic (e.g. `dequantizeVector`
-   * output, or an averaged/composited vector) even if its source was local.
+   * neither is any vector reconstructed via arithmetic (e.g. an averaged or
+   * composited vector) even if its source was local.
    */
   queryAlreadyNormalized?: boolean;
 }

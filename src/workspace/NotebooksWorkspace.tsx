@@ -10,19 +10,16 @@ import {
   type PickedFile,
 } from '../sidebar/folderIndex';
 import { exportKnowledgeBaseHtml } from '../sidebar/knowledgeBaseExport';
-import { GraphPanel } from '../sidebar/GraphPanel';
 import { MailboxSection } from '../sidebar/MailboxSection';
 import { NotebookPanel } from '../sidebar/NotebookPanel';
 import { RepoUpload } from '../sidebar/RepoUpload';
 import { SharePointSection } from '../sidebar/SharePointSection';
-import { StudioPanel } from '../sidebar/StudioPanel';
 import { UploadBanner } from '../sidebar/UploadBanner';
-import type { Citation, NotebookOverview, StudioDoc } from '../shared/types';
-import type { DocGraph } from '../shared/docGraph';
+import type { NotebookOverview } from '../shared/types';
 import { useT } from '../sidebar/i18n';
 
 type NotebookTab = 'notebooks' | 'indexing';
-type DetailSubTab = 'overview' | 'graph' | 'studio' | 'docs';
+type DetailSubTab = 'overview' | 'docs';
 
 function hostOf(url: string): string {
   try {
@@ -210,32 +207,7 @@ export function NotebooksWorkspace() {
         }
       }
 
-      const [graphRes, studioRes] = await Promise.all([
-        chrome.runtime.sendMessage({ type: 'notebook_graph_get', repo: repoName }) as Promise<{ ok: boolean; graph: DocGraph | null }>,
-        chrome.runtime.sendMessage({ type: 'notebook_studio_get', repo: repoName }) as Promise<{ ok: boolean; doc: StudioDoc }>,
-      ]);
-      const graph = graphRes?.graph ?? null;
-      const evidenceIds = graph
-        ? [
-            ...new Set([
-              ...graph.nodes.flatMap((n: { evidenceSentenceIds: string[] }) => n.evidenceSentenceIds),
-              ...graph.edges.flatMap((e: { evidenceSentenceIds: string[] }) => e.evidenceSentenceIds),
-              ...(graph.communities ?? []).flatMap((c: { evidenceSentenceIds: string[] }) => c.evidenceSentenceIds),
-            ]),
-          ]
-        : [];
-      const evidenceRes = evidenceIds.length
-        ? ((await chrome.runtime.sendMessage({ type: 'notebook_graph_evidence', repo: repoName, sentenceIds: evidenceIds })) as {
-            ok: boolean;
-            citations: Citation[];
-          })
-        : null;
-      exportKnowledgeBaseHtml(repoName, {
-        notebook: overviewRes?.overview ?? null,
-        graph,
-        studio: studioRes?.doc ?? null,
-        graphEvidence: evidenceRes?.citations ?? [],
-      });
+      exportKnowledgeBaseHtml(repoName, { notebook: overviewRes?.overview ?? null });
     } finally {
       setExportBusy(null);
     }
@@ -553,18 +525,6 @@ export function NotebooksWorkspace() {
                       Overview
                     </button>
                     <button
-                      class={`ws-notebook-subtab ${detailSubTab === 'graph' ? 'is-active' : ''}`}
-                      onClick={() => setDetailSubTab('graph')}
-                    >
-                      Concept graph
-                    </button>
-                    <button
-                      class={`ws-notebook-subtab ${detailSubTab === 'studio' ? 'is-active' : ''}`}
-                      onClick={() => setDetailSubTab('studio')}
-                    >
-                      Studio
-                    </button>
-                    <button
                       class={`ws-notebook-subtab ${detailSubTab === 'docs' ? 'is-active' : ''}`}
                       onClick={() => setDetailSubTab('docs')}
                     >
@@ -582,8 +542,6 @@ export function NotebooksWorkspace() {
                       {detailSubTab === 'overview' && (
                         <NotebookPanel repo={selectedRepo.name} onAsk={handleAsk} />
                       )}
-                      {detailSubTab === 'graph' && <GraphPanel repo={selectedRepo.name} />}
-                      {detailSubTab === 'studio' && <StudioPanel repo={selectedRepo.name} />}
                       {detailSubTab === 'docs' && (
                         <div>
                           <div style={{ marginBottom: '12px' }}>

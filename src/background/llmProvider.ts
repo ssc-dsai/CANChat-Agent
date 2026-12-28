@@ -67,9 +67,7 @@ export function messagesContainImage(msgs: LlmMessage[]): boolean {
 export function resolveModelForRole(settings: Settings, role: ModelRole): Settings {
   if (role === 'main') return settings;
   const profileId = settings.roleProfiles?.[role];
-  // Graph work historically used Utility. Preserve that routing unless the user
-  // explicitly assigns the dedicated Knowledge Graph role.
-  if (!profileId) return role === 'knowledgeGraph' ? resolveModelForRole(settings, 'utility') : settings;
+  if (!profileId) return settings;
   const profile = settings.modelProfiles?.find((p) => p.id === profileId);
   if (!profile) return settings;
   if (settings.restrictBackgroundToLocal && profile.privacyTier !== 'local') return settings;
@@ -91,11 +89,6 @@ export function resolveModelForRole(settings: Settings, role: ModelRole): Settin
     awsSsoRoleName: profile.awsSsoRoleName,
     temperature: profile.temperature ?? settings.temperature,
     maxTokens: profile.maxTokens ?? settings.maxTokens,
-    graphWindowChars: profile.graphWindowChars ?? settings.graphWindowChars,
-    graphExtractionStrategy: profile.graphExtractionStrategy ?? settings.graphExtractionStrategy,
-    graphContextBefore: profile.graphContextBefore ?? settings.graphContextBefore,
-    graphContextAfter: profile.graphContextAfter ?? settings.graphContextAfter,
-    graphGleaningEnabled: profile.graphGleaningEnabled ?? settings.graphGleaningEnabled,
   };
 }
 

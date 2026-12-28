@@ -221,7 +221,6 @@ Short, plain definitions for the terms used throughout this manual.
 | **Plan** | The agent's step-by-step outline for a bigger task, shown to you. | Lets you watch progress and see what it intends to do. |
 | **Skill** | A reusable set of instructions you save, invoked by `/name`. | Turns a repeatable task into a one-word command. |
 | **App playbook** | A skill tied to a website that loads automatically there. | Teaches the agent how to drive a specific app (e.g. Gmail). |
-| **Learn mode** | A recording mode that captures your clicks and form interactions on a site and turns them into a reusable playbook. | Lets you teach the agent by doing the task once. |
 | **MCP** | "Model Context Protocol" — an external tool server the agent can call. | Connects the agent to services beyond the browser. |
 | **WebMCP** | Tools a *web page itself* offers to the agent (`navigator.modelContext`). | The agent uses the page's own actions instead of clicking around. |
 | **Knowledge base / repository** | Pages you save **on your device**, searchable later. | Ask questions across saved pages ("RAG"); nothing is uploaded. |
@@ -383,7 +382,7 @@ them, with citations. **Add pages** with the knowledge-base bar under the header
 knowledge base called X." **Ask** by typing `#name` in the chat, or "search my X
 knowledge base for …". **Manage** them on the **Knowledge bases** page — the book icon in the side-panel header, or **Knowledge bases** in the Workspace nav.
 
-![Knowledge bases page — list and detail view with AI Overview, Concept Graph, Studio Artifacts, and Document list](user-guide/screenshots/09-notebooks-master-detail.png)
+![Knowledge bases page — list and detail view with AI Overview and Document list](user-guide/screenshots/09-notebooks-master-detail.png)
 
 ![Knowledge bases page — Add sources view with Local Folders, SharePoint, and O365 Mailbox connectors](user-guide/screenshots/10-notebooks-ingestion.png)
 
@@ -391,12 +390,10 @@ The **Knowledge bases** page has two views:
 
 1. **The list and detail view (default):**
    - **Left list:** search your knowledge bases by name and click one to open it. **Add sources** and **Import** sit beside the search box.
-   - **Right detail pane**, with four sub-tabs:
+   - **Right detail pane**, with two sub-tabs:
      - **Overview:** AI-generated summary, key topics, and suggested questions you can click to ask.
-     - **Concept graph:** an interactive map of the entities and themes found in the documents, with supporting sentences.
-     - **Studio:** generated, grounded Briefings, FAQs, and Study Guides.
      - **Documents (n):** a searchable list of the documents, each with a delete control.
-     - **Export Knowledge Base (HTML):** a standalone HTML file with a table of contents, a generated title, and linked references. **Save archive (.kb.json)** saves the whole knowledge base as a file you can re-import later.
+     - **Export Knowledge Base (HTML):** a standalone HTML file with the generated title and overview. **Save archive (.kb.json)** saves the whole knowledge base as a file you can re-import later.
 
 2. **Add sources:**
    - **Local files & folders** (file upload, or drag a folder in), **SharePoint & OneDrive**, **Office 365 mailbox**, and **Knowledge base archive** (import a saved `.kb.json`).
@@ -539,8 +536,8 @@ HTML** lives in the **⋯ More** menu.
 
 The header's **⋯ More** menu collects the less-frequent actions: the
 **`A− 100% A+`** text-size control (scales the whole panel; click the
-percentage to reset), **Save conversation as HTML**, **Undo last exchange**,
-and **Learn mode**. Language (Auto / English / Français) is in
+percentage to reset), **Save conversation as HTML**, and **Undo last exchange**.
+Language (Auto / English / Français) is in
 **Workspace → Settings** and switches the whole interface immediately.
 
 ---
@@ -736,14 +733,11 @@ roles:
 | Role | Covers |
 |---|---|
 | **Utility** | Conversation titles/summaries, the self-check pass on a draft answer, skill creation, compacting old tool output, and improving knowledge-base search queries. |
-| **Knowledge Graph** | Entity and relationship extraction plus graph community/theme summaries. When unassigned, this role inherits Utility and then the main model. |
 | **Reflection** | Learning a behavioral lesson from a task, and extracting/merging durable memory facts. |
 | **Plan** | The scoped research subtasks a multi-step plan spins up. |
 | **Vision** | Interpreting images you attach to a chat, reading tab snapshots, and OCR when normal page extraction fails. If your main model can't accept images, assign a vision-capable model here and image requests are routed to it automatically. |
 
-A role with no profile assigned just uses the main model, except **Knowledge
-Graph**, which first inherits the Utility assignment for backward
-compatibility. Nothing changes until you explicitly assign a profile. Local
+A role with no profile assigned just uses the main model. Nothing changes until you explicitly assign a profile. Local
 OpenAI-compatible endpoints such as Ollama may leave API key blank. Tag a profile **Local** only if it's
 genuinely private (e.g. running on your own machine); the **"Restrict
 background tasks to local-tagged profiles"** toggle, when on, refuses to
@@ -1220,7 +1214,7 @@ approval each time.** Memory tools appear only when Memory is enabled.
 
 **Page interaction:** `get_element_map`, `click_element` 🔒, `fill_input` 🔒,
 `submit_form` 🔒, `press_keys` 🔒, `click_at` 🔒, `drag` 🔒, `scroll_wheel`,
-`query_pointer_target`, `run_javascript` 🔒.
+`run_javascript` 🔒.
 
 **Knowledge bases (RAG):** `add_to_repo`, `search_repo`, `list_repos`,
 `run_subtasks` (isolated mini-loops for multi-page research).

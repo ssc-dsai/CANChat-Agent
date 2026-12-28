@@ -210,28 +210,11 @@ export interface LessonEntry {
 export const DEFAULT_LOCAL_EMBED_MODEL = 'all-MiniLM-L6-v2-litert';
 
 /**
- * Default on-device NER model (transformers.js token-classification) for the
- * graph builder's "fast tier" (no LLM calls). Multilingual (10 languages incl.
- * English and French, PER/ORG/LOC) rather than an English-only model, since
- * this app's UI itself ships bilingual EN/FR (see src/sidebar/i18n.tsx).
- */
-export const DEFAULT_LOCAL_NER_MODEL = 'Xenova/bert-base-multilingual-cased-ner-hrl';
-
-/**
  * The feature prompts a user may override (src/shared/promptDefaults.ts). Named
  * after the feature they drive, not the underlying constant, so the mapping
  * stays stable even if a background module's internal constant name changes.
  */
-export type PromptKey =
-  | 'notebookOverview'
-  | 'graphExtraction'
-  | 'graphExtractionSentence'
-  | 'graphExtractionGleaning'
-  | 'graphRelationTyping'
-  | 'communitySummary'
-  | 'studioBriefing'
-  | 'studioFaq'
-  | 'studioStudyGuide';
+export type PromptKey = 'notebookOverview';
 
 export interface Settings {
   baseUrl: string;
@@ -290,43 +273,6 @@ export interface Settings {
   apiVersion?: string;
   temperature?: number;
   maxTokens?: number;
-  /**
-   * Override for the knowledge-graph extractor's per-window input budget
-   * (chars), normally `PER_DOC_BUDGET_CHARS` in graphExtract.ts (6000).
-   * Only meaningful when resolved for the `knowledgeGraph` role — shrink this
-   * for a small/low-context local model so one window's input plus its
-   * requested output together fit inside the model server's context window;
-   * `maxTokens` alone doesn't help if the constraint is the server's total
-   * context rather than the requested output length. Absent = unchanged
-   * (today's default budget).
-   */
-  graphWindowChars?: number;
-  /**
-   * Knowledge-graph extraction strategy. `'window'` (default, absent = this)
-   * groups many sentences into one `graphWindowChars`-sized call, same as
-   * today. `'sentence'` extracts one target sentence per call, with a few
-   * neighboring sentences supplied only as read-only context for resolving
-   * pronouns/references — never as additional extraction targets. Bounds a
-   * small model's per-call reasoning to the smallest possible unit, at the
-   * cost of far more (much smaller/faster) calls per document. See
-   * `graphContextBefore`/`graphContextAfter` for the neighbor-window size.
-   */
-  graphExtractionStrategy?: 'window' | 'sentence';
-  /** Sentence-mode only: how many preceding sentences to include as context. Absent = 1. */
-  graphContextBefore?: number;
-  /** Sentence-mode only: how many following sentences to include as context. Absent = 1. */
-  graphContextAfter?: number;
-  /**
-   * Window-mode only ("gleaning", GraphRAG's technique): after a window's
-   * first successful extraction, send one follow-up "did you miss anything?"
-   * call continuing that same exchange, to recover entities/relations a small
-   * model skipped on its first pass without needing a bigger window. Adds at
-   * most one extra call per window that succeeded outright (never applies to
-   * a window recovered via the truncation-retry split, and never runs after a
-   * failed extraction). Absent = enabled (this is worth the extra call by
-   * default); set `false` to disable for a cost/latency-sensitive setup.
-   */
-  graphGleaningEnabled?: boolean;
   /** Default number of passages a repository search returns (search_repo k). Absent = 6. */
   repoSearchK?: number;
   /**
@@ -336,8 +282,6 @@ export interface Settings {
    * `false` for pure semantic search. No re-indexing needed either way.
    */
   hybridSearch?: boolean;
-  /** Fuse fresh knowledge-graph evidence into hybrid repository retrieval. Default on. */
-  graphAssistedSearch?: boolean;
   /**
    * Max tool-iteration steps per task (the soft budget). Absent = 20. The plan
    * extension and hard ceiling scale from it: extension = round(maxSteps/2),
@@ -348,7 +292,7 @@ export interface Settings {
   systemPrompt?: string;
   /**
    * Per-feature prompt overrides — REPLACE (not append) the named default
-   * prompt when set. Covers only the notebook/graph/studio synthesis prompts
+   * prompt when set. Covers only the notebook overview prompt
    * (src/shared/promptDefaults.ts); the core agent system prompt and
    * tool-behavior prompts (rerank, query-variant, reflection) are not
    * user-editable, to avoid silently breaking tool-calling/citation behavior.
@@ -462,7 +406,7 @@ export interface Settings {
  * user-facing chat loop (plan/tool-use turns and the final answer) and is
  * never role-routed — it always uses the top-level Settings fields.
  */
-export type ModelRole = 'main' | 'utility' | 'knowledgeGraph' | 'reflection' | 'plan' | 'vision';
+export type ModelRole = 'main' | 'utility' | 'reflection' | 'plan' | 'vision';
 
 /**
  * The wire protocol a connection (top-level Settings or a ModelProfile)
@@ -507,16 +451,6 @@ export interface ModelProfile {
   awsSsoRoleName?: string;
   temperature?: number;
   maxTokens?: number;
-  /** See Settings.graphWindowChars — only meaningful when this profile is assigned to the Knowledge Graph role. */
-  graphWindowChars?: number;
-  /** See Settings.graphExtractionStrategy — only meaningful when this profile is assigned to the Knowledge Graph role. */
-  graphExtractionStrategy?: 'window' | 'sentence';
-  /** See Settings.graphContextBefore. */
-  graphContextBefore?: number;
-  /** See Settings.graphContextAfter. */
-  graphContextAfter?: number;
-  /** See Settings.graphGleaningEnabled. */
-  graphGleaningEnabled?: boolean;
   /**
    * 'local' = a private/on-device-reachable endpoint (e.g. Ollama on
    * localhost or a LAN host); 'cloud' = a hosted third-party service. Purely
@@ -619,47 +553,12 @@ export interface NotebookOverview {
   generatedAt: string;
 }
 
-/** A notebook "studio" output kind (NotebookLM-style). */
-export type StudioKind = 'briefing' | 'faq' | 'study_guide';
-
-/**
- * A generated "studio" output for a notebook: grounded Markdown synthesized from
- * the repository's knowledge graph, with sentence-level citations resolved for
- * click-through (same substrate as chat answers).
- */
-export interface StudioOutput {
-  kind: StudioKind;
-  title: string;
-  /** Markdown body with inline [[sentence-id]] citation tokens. */
-  markdown: string;
-  citations: Citation[];
-  generatedAt: string;
-}
-
-/** All studio outputs generated for one notebook (persisted per repo). */
-export interface StudioDoc {
-  outputs: Partial<Record<StudioKind, StudioOutput>>;
-  /** Repository corpus revision these graph-derived outputs were generated from. */
-  corpusRevision?: number;
-}
-
 /** A generated binary document offered to the user as a download. */
 export interface FileArtifact {
   filename: string;
   mimeType: string;
   /** File bytes, base64-encoded (binary can't cross the message port directly). */
   dataBase64: string;
-}
-
-/** Element under the user's pointer (Alt+hover). */
-export interface PointerTarget {
-  tag: string;
-  selector: string;
-  text?: string;
-  role?: string;
-  ariaLabel?: string;
-  rect?: { x: number; y: number; width: number; height: number };
-  href?: string;
 }
 
 /**

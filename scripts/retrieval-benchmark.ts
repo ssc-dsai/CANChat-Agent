@@ -7,12 +7,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 try {
   const benchmark = await server.ssrLoadModule('/src/shared/retrievalBenchmark.ts') as {
     runRetrievalBenchmark: () => RetrievalBenchmarkResult;
-    RETRIEVAL_BENCHMARK_THRESHOLDS: {
-      hybridHitAt1: number;
-      graphAssistedHitAt1: number;
-      graphAssistedRecallAt3: number;
-      graphAssistedMrr: number;
-    };
+    RETRIEVAL_BENCHMARK_THRESHOLDS: { hybridHitAt1: number };
   };
   const result = benchmark.runRetrievalBenchmark();
   const thresholds = benchmark.RETRIEVAL_BENCHMARK_THRESHOLDS;
@@ -27,16 +22,8 @@ try {
   console.log(`Retrieval benchmark v${result.version}`);
   console.table(rows);
 
-  const baseline = result.variants.multiQuery.at1;
-  const assisted = result.variants.graphAssisted.at1;
-  if (result.variants.hybrid.at1.hitRateAtK < thresholds.hybridHitAt1
-      || assisted.hitRateAtK < thresholds.graphAssistedHitAt1
-      || result.variants.graphAssisted.at3.recallAtK < thresholds.graphAssistedRecallAt3
-      || assisted.mrr < thresholds.graphAssistedMrr) {
+  if (result.variants.hybrid.at1.hitRateAtK < thresholds.hybridHitAt1) {
     throw new Error('Retrieval quality fell below the deterministic benchmark thresholds.');
-  }
-  if (assisted.hitRateAtK <= baseline.hitRateAtK || assisted.mrr <= baseline.mrr) {
-    throw new Error('Graph-assisted retrieval did not improve the deterministic multi-query baseline.');
   }
   if (Object.values(result.variants).some((variant) => variant.at3.invalidResultCount > 0)) {
     throw new Error('A retrieval variant returned an invalid chunk reference.');

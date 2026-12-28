@@ -52,7 +52,6 @@ try {
       'bm25 query (ms)': r.bm25QueryMs.p50Ms.toFixed(2),
       'scoreVectors (ms)': r.vectorScoreMs.p50Ms.toFixed(2),
       'hybridSearch (ms)': r.hybridSearchMs.p50Ms.toFixed(2),
-      'graphRank (ms)': r.graphRankMs.p50Ms.toFixed(2),
     })),
   );
 

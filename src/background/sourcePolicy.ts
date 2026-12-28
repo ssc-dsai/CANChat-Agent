@@ -68,7 +68,7 @@ export function sourcePolicyPrompt(policy: SourcePolicy): string {
   if (policy.mode !== 'repo_only' || policy.webApproved) return '';
   return (
     `\n\nRepository-prioritized source policy (enforced by the runtime): prioritize searching and answering from ${policy.repos.map((repo) => `"${repo}"`).join(', ')}. ` +
-    'Search the selected repository first with search_repo (and search_graph/global_search when appropriate) and answer from its passages; the repository passages attached to this request were already retrieved for you. ' +
+    'Search the selected repository first with search_repo and answer from its passages; the repository passages attached to this request were already retrieved for you. ' +
     'Do not use browser pages, web search, external services, MCP, or your own factual knowledge as evidence before searching the selected repository. ' +
     'If repository evidence is insufficient after searching, call request_web_fallback with a plain-language reason. The user must approve before external tools become available. ' +
     'If approval is denied, state that the repository does not contain enough evidence.'

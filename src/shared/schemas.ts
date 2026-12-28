@@ -241,15 +241,6 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     type: 'function',
     function: {
-      name: 'query_pointer_target',
-      description:
-        'Read the element currently under the cursor while the user holds Alt. Use this when the task needs hover context or when you want to inspect what the user is pointing at without clicking.',
-      parameters: { type: 'object', properties: { ...tabIdParam }, required: ['tabId'] },
-    },
-  },
-  {
-    type: 'function',
-    function: {
       name: 'click_element',
       description:
         'Click an element identified by a refId from get_element_map. State-changing: requires user approval.',
@@ -426,47 +417,6 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
           repo: { type: 'string', description: 'Repository name to search.' },
           query: { type: 'string', description: 'What to look for.' },
           k: { type: 'number', minimum: 1, maximum: 20, description: 'How many passages to return (default 6, max 20).' },
-        },
-        required: ['repo', 'query'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'search_graph',
-      description:
-        'Query the knowledge graph extracted from a repository: returns the entities and relationships most relevant ' +
-        'to the query, expanded one hop, each tagged with [[sentence-id]] evidence. Use this when the user explicitly ' +
-        'needs graph topology, named connections, or entity-to-entity relationships; ordinary search_repo already ' +
-        'uses graph evidence automatically when available. Cite the [[sentence-id]] tokens exactly as given. Requires ' +
-        'a graph to have been built for the repository.',
-      parameters: {
-        type: 'object',
-        properties: {
-          repo: { type: 'string', description: 'Repository (notebook) name whose graph to query.' },
-          query: { type: 'string', description: 'What to look for (entity names or a relationship question).' },
-          k: { type: 'number', description: 'How many seed entities to expand from (default 8).' },
-        },
-        required: ['repo', 'query'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'global_search',
-      description:
-        'Answer a corpus-level question about a repository (notebook) by synthesizing across its knowledge-graph ' +
-        'themes. Use for broad "what are the main themes / how does it all fit together / summarize the whole ' +
-        'collection" questions that no single passage or entity answers. Returns up to five query-ranked themes with a summary and ' +
-        '[[sentence-id]] evidence; synthesize an answer across them and cite the ids. Requires a graph with themes ' +
-        'to have been built.',
-      parameters: {
-        type: 'object',
-        properties: {
-          repo: { type: 'string', description: 'Repository (notebook) name whose themes to synthesize.' },
-          query: { type: 'string', description: 'The corpus-level question.' },
         },
         required: ['repo', 'query'],
       },
@@ -950,8 +900,6 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'calendar_search',
   'read_tab_group',
   'search_repo',
-  'search_graph',
-  'global_search',
   'list_repos',
   'use_skill',
   'set_plan',
@@ -963,5 +911,4 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'read_office_document',
   'get_video_transcript',
   'read_app_content',
-  'query_pointer_target',
 ]);
