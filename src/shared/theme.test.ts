@@ -27,7 +27,7 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const SURFACES = ['bg', 'bg-panel', 'bg-input', 'bg-field', 'bg-card', 'brand-soft'];
+const SURFACES = ['bg', 'bg-panel', 'bg-input', 'bg-field', 'bg-card', 'bg-canvas', 'brand-soft'];
 const TEXT = ['text', 'text-dim', 'accent', 'ok', 'warn', 'error'];
 
 const textPairs: [string, string][] = [

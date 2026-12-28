@@ -30,6 +30,10 @@
   --ok: #187a41;
   --warn: #805c0c;
   --error: #b92f2f;
+  /* Workspace backdrop: cards sit above it. */
+  --bg-canvas: #f3f6f9;
+  /* Soft lift for cards, controls and the composer. */
+  --shadow-1: 0 1px 2px rgb(23 33 43 / 0.06), 0 2px 8px rgb(23 33 43 / 0.05);
   /* Strong elevation is reserved for menus and modal surfaces. */
   --shadow-2: 0 4px 14px rgb(23 33 43 / 0.1), 0 14px 40px rgb(23 33 43 / 0.14);
   --scrim-soft: rgb(23 33 43 / 0.4);
@@ -58,6 +62,9 @@
     --bg: #11171d;
     --bg-panel: #192129;
     --bg-input: #25303a;
+    --bg-canvas: #11171d;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.18);
+    --shadow-2: 0 4px 14px rgb(0 0 0 / 0.35), 0 14px 40px rgb(0 0 0 / 0.45);
     --bg-field: #161d24;
     --bg-card: #1d262f;
     --border: #34404c;
