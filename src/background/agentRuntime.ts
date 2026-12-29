@@ -29,6 +29,7 @@ import type { CapabilityRegistryEntry } from '../shared/capabilities';
 import { resolveAuth } from '../shared/capabilities';
 import { classifyTool, evaluatePolicy, isApprovalStillValid, sessionApprovalKey } from '../shared/policy';
 import { MAX_SCRIPT_CHARS, scriptRiskWarnings, scriptTargetScope, urlOrigin } from '../shared/scriptRisk';
+import { selectionBlock, stripSelectionBlocks, type PageSelection } from '../shared/pageSelection';
 import { UNTRUSTED_CONTENT_RULE, UNTRUSTED_OUTPUT_TOOLS, unwrapUntrusted, wrapUntrusted } from '../shared/untrustedContent';
 import { extractUrlsFromText, invalidUrlArgument, KnownUrls, normalizeNavUrl, URL_FETCH_TOOLS, URL_HARVEST_TOOLS } from '../shared/urlProvenance';
 import { redactArgs, sha256Hex, type AuditEvent } from '../shared/audit';
@@ -605,6 +606,8 @@ export class AgentRuntime {
   private webEvidenceRegistered = false;
   private canDistill = false;
   private lastUserText = '';
+  // Text highlighted on the page when this turn was sent; consumed by runLoop.
+  private turnSelection: PageSelection | null = null;
   private taskConversationStart = 0;
   private taskActivityStart = 0;
   private activeHost = '';
@@ -744,6 +747,7 @@ export class AgentRuntime {
   async handleUserMessage(
     text: string,
     mentions?: Array<{ kind: 'bookmark' | 'repo'; value: string }>,
+    selection: PageSelection | null = null,
   ): Promise<void> {
     if (this.running) {
       this.emit({ type: 'error', message: 'A task is already running. Stop it first or wait for it to finish.' });
@@ -912,6 +916,9 @@ export class AgentRuntime {
     const epoch = ++this.taskEpoch;
     // Reset per-task working state.
     this.lastUserText = text;
+    // Only what is selected now counts: drop selections sent with earlier turns.
+    stripSelectionBlocks(this.conversation);
+    this.turnSelection = selection;
     this.recoveryAttempts = 0; // a fresh turn is not a recovery
     this.plan = null;
     this.findings = [];
@@ -2211,7 +2218,13 @@ export class AgentRuntime {
     if (navigationNotice) textContent = `${navigationNotice}${textContent}`;
     // No knowledge base: ground plain prompts in the active tab, else web-search from scratch.
     // Skipped for expanded turns (skills, @mentions) and when the user shared tab context.
-    if (!contextBlock && userText === this.lastUserText) {
+    // A selection brings its own source order, so it replaces the default grounding.
+    const selection = this.turnSelection;
+    this.turnSelection = null;
+    if (selection) {
+      const repoOnly = this.sourcePolicy.mode === 'repo_only';
+      textContent += `\n\n${selectionBlock(selection, { repoOnly })}`;
+    } else if (!contextBlock && userText === this.lastUserText) {
       textContent += groundingDirective(this.sourcePolicy, groundingTab);
     }
     if (this.sourcePolicy.mode === 'repo_only') {

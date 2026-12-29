@@ -64,6 +64,7 @@ import { applyDecay, MEMORY_NODE_CAP, pruneGraph } from '../shared/memoryGraph';
 import { memoryIndexRemove, memoryIndexUpsert } from './memoryIndex';
 import { getVaultState, noteVaultUserActivity, registerVaultAutoLock, setVaultActivityPolicy, vaultDecrypt, vaultEncrypt } from './vault';
 import { withSwKeepalive } from './swKeepalive';
+import { normalizeSelection } from '../shared/pageSelection';
 import { isTrustedExtensionSender } from '../shared/messageValidation';
 import { authorizePort, authorizeRuntimeMessage, type ExtensionIdentity } from '../shared/senderTrust';
 
@@ -322,7 +323,7 @@ chrome.runtime.onConnect.addListener((port) => {
     if (command.type !== 'ping') void noteVaultUserActivity();
     switch (command.type) {
       case 'user_message':
-        void runtime.handleUserMessage(command.text, command.mentions);
+        void runtime.handleUserMessage(command.text, command.mentions, normalizeSelection(command.selection));
         break;
       case 'stop_task':
         runtime.stop();

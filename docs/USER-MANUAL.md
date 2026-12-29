@@ -256,6 +256,13 @@ Skills you mark "show as a button" appear as chips just above the composer.
   agent answers from that saved collection.
 - **`/` — run a skill.** Type `/` to see your skills (and the built-in `/learn`);
   pick one to apply its instructions.
+- **Selected text.** Highlight text on the page and it appears above the message
+  field; it goes with your next message. Select something else and it is replaced;
+  deselect, switch tabs or press **✕** and it is left out. The agent answers from
+  the selection first, then the rest of the page, then its general knowledge. If you
+  also pick a `#` knowledge base, the selection only tells the agent what you are
+  asking about. Text in single-line form fields, PDFs and canvas-drawn apps such as
+  Google Docs is not picked up.
 
 **Tip:** mentions are explicit instructions — use them when you want the agent to
 use a *specific* page or knowledge base rather than guessing or web-searching.

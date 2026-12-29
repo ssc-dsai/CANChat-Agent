@@ -29,6 +29,7 @@ import { exportConversationHtml } from './conversationExport';
 import { useT } from './i18n';
 import { OverflowMenu } from './OverflowMenu';
 import { PlanPanel } from './PlanPanel';
+import { usePageSelection } from './usePageSelection';
 import { TabContextPanel } from './TabContextPanel';
 import { ToolActivityPanel } from './ToolActivityPanel';
 
@@ -166,7 +167,16 @@ export function Sidebar() {
     localStorage.setItem('ba_ui_scale', String(clamped));
   };
 
+  const { selection, dismiss: dismissSelection } = usePageSelection();
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+
   const send = useCallback((command: SidebarCommand) => {
+    // Every way of sending a message (composer, skill buttons, retry) carries
+    // the text currently selected on the page.
+    if (command.type === 'user_message' && selectionRef.current) {
+      command = { ...command, selection: selectionRef.current };
+    }
     if (portRef.current) {
       portRef.current.postMessage(command);
     } else if (command.type === 'stop_task') {
@@ -550,6 +560,8 @@ export function Sidebar() {
         authNotice={authNotice}
         permissionNotice={permissionNotice}
         pendingSnapshots={pendingSnapshots}
+        selection={selection}
+        onDismissSelection={dismissSelection}
         canDistill={canDistill}
         restoreDraft={restoreDraft}
         onRestoreConsumed={clearRestoreDraft}

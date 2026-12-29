@@ -87,6 +87,11 @@ sender (`src/shared/senderTrust.ts`): extension pages may send any type; content
 `learn_record_event` (and only for the host of the frame that sent it); anything else is rejected
 before its handler runs.
 
+**Page selection.** While the side panel is open it injects `src/content/selectionWatcher.ts` into the
+visible tab and opens a port to it, so the page never initiates a message. Selected text is shown in the
+composer, sent to the model only with a message the user sends, wrapped as untrusted content, and removed
+from the history on the next turn. Single-line inputs (passwords, card numbers, codes) are never read.
+
 ### AC-4 — Information Flow Enforcement — ⚠️ Partial
 Outbound data flow is **scoped by explicit user gesture** (active tab vs. all tabs) and the model is
 told not to exfiltrate to destinations from page content, but there is **no content-level DLP** on what
