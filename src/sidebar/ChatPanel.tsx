@@ -14,6 +14,7 @@ import { memo } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CapabilityRegistryEntry } from '../shared/capabilities';
 import type { ApprovalContext, SidebarCommand } from '../shared/messages';
+import type { PageSelection } from '../shared/pageSelection';
 import type { AgentStatus, ChatMessageView, Citation, DataExport, FileArtifact, SiteEntry, Skill } from '../shared/types';
 import { captureDrop, clipboardIsEmail, type DroppedItem } from './dropCapture';
 import { capabilityBookmarkCandidates, dedupeBookmarkCandidates, filterBookmarkMentions, flattenBookmarkTree } from './bookmarkMentions';
@@ -159,6 +160,9 @@ interface Props {
   authNotice: { origin: string; message: string } | null;
   permissionNotice: { origin: string; message: string } | null;
   pendingSnapshots: string[];
+  /** Text selected on the page, sent with the next message. */
+  selection: PageSelection | null;
+  onDismissSelection: () => void;
   canDistill: boolean;
   /** Prompt text to drop into the composer after an undo (null = nothing pending). */
   restoreDraft: string | null;
@@ -244,6 +248,8 @@ export const ChatPanel = memo(function ChatPanel({
   authNotice,
   permissionNotice,
   pendingSnapshots,
+  selection,
+  onDismissSelection,
   canDistill,
   restoreDraft,
   onRestoreConsumed,
@@ -859,6 +865,26 @@ export const ChatPanel = memo(function ChatPanel({
               class="icon-btn"
               title="Discard snapshots"
               onClick={() => send({ type: 'discard_snapshots' })}
+            >
+              ✕
+            </button>
+          </div>
+        )}
+        {selection && (
+          <div class="selection-chip" data-testid="selection-chip" title={selection.title}>
+            <div class="selection-body">
+              <span class="selection-label">
+                {tr('selection.label', { n: selection.totalChars.toLocaleString() })}
+                {selection.totalChars > selection.text.length &&
+                  ` · ${tr('selection.cut', { n: selection.text.length.toLocaleString() })}`}
+              </span>
+              <span class="selection-text">{selection.text.slice(0, 300)}</span>
+            </div>
+            <button
+              class="icon-btn"
+              title={tr('selection.dismiss')}
+              aria-label={tr('selection.dismiss')}
+              onClick={onDismissSelection}
             >
               ✕
             </button>

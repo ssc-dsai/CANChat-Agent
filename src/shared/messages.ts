@@ -11,6 +11,7 @@
 // `serviceWorker.ts` and `Sidebar.tsx` are exhaustively type-checked.
 // =============================================================================
 
+import type { PageSelection } from './pageSelection';
 import type { ScriptWarning } from './scriptRisk';
 import type {
   AgentStatus,
@@ -26,7 +27,13 @@ import type { AwsSsoConfig } from './awsSso';
 
 /** Commands sent from the sidebar to the background over a long-lived port. */
 export type SidebarCommand =
-  | { type: 'user_message'; text: string; mentions?: Array<{ kind: 'bookmark' | 'repo'; value: string }> }
+  // `selection` is the text highlighted on the page when the message was sent.
+  | {
+      type: 'user_message';
+      text: string;
+      mentions?: Array<{ kind: 'bookmark' | 'repo'; value: string }>;
+      selection?: PageSelection;
+    }
   | { type: 'stop_task' }
   | { type: 'clear_conversation' }
   | { type: 'undo_exchange' }

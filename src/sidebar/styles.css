@@ -1254,6 +1254,37 @@ body {
   flex: 1;
 }
 
+/* Text selected on the page, included with the next message */
+.selection-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+}
+
+.selection-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.selection-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.selection-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
 /* @-mention bookmark dropdown */
 .mention-menu {
   display: flex;

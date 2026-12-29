@@ -166,6 +166,9 @@ const EN: Dict = {
   // runtime notices (background reads ba_language and translates)
   'notice.busyRetry': '⏳ The model endpoint is busy (HTTP {status}). Waiting {secs}s, then retrying (attempt {attempt})…',
   // context toolbar (page capture)
+  'selection.label': 'Selected text ({n} characters)',
+  'selection.cut': 'first {n} used',
+  'selection.dismiss': 'Leave this selection out',
   'context.screenshot': 'Screenshot',
   'chat.mic': 'Record a voice prompt',
   'chat.micStop': 'Stop recording and transcribe',
@@ -653,6 +656,9 @@ const FR: Dict = {
   // avis d’exécution (l’arrière-plan lit ba_language et traduit)
   'notice.busyRetry': '⏳ Le point de terminaison est occupé (HTTP {status}). Attente de {secs} s, puis nouvel essai (tentative {attempt})…',
   // context toolbar (page capture)
+  'selection.label': 'Texte sélectionné ({n} caractères)',
+  'selection.cut': '{n} premiers utilisés',
+  'selection.dismiss': 'Ne pas inclure cette sélection',
   'context.screenshot': 'Capture d’écran',
   'chat.mic': 'Enregistrer une requête vocale',
   'chat.micStop': 'Arrêter l’enregistrement et transcrire',
